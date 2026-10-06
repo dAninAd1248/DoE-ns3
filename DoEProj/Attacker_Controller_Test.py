@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+import cppyy
+from ns import ns
+ns.RngSeedManager.SetSeed(42)
+ns.RngSeedManager.SetRun(1)
+
+def runTest(RunError, ErrorRate=0.2):
+    # ------------------------------------------------
+    # 1. Create nodes: Source -> MITM 1 / MITM 2 -> Receiver
+    # ------------------------------------------------
+
+    nodes = ns.NodeContainer()
+    nodes.Create(5)
+    source = nodes.Get(0)
+    AttackerController = nodes.Get(1)
+    mitm1 = nodes.Get(2)
+    mitm2 = nodes.Get(3)
+    receiver = nodes.Get(4)
+
+
+    # ------------------------------------------------
+    # 2. Point-to-point links between nodes
+    # ------------------------------------------------
+
+    point_to_point = ns.PointToPointHelper()
+    point_to_point.SetDeviceAttribute("DataRate", ns.StringValue("5Mbps"))
+    point_to_point.SetChannelAttribute("Delay", ns.StringValue("2ms"))
+
+    # Source <-> Controller
+
+    link_source_Cont = ns.NodeContainer()
+    link_source_Cont.Add(source)
+    link_source_Cont.Add(AttackerController)
+    devices_source_Cont = point_to_point.Install(link_source_Cont)
+
+    # Controller <-> MITM 1
+    link_cont_mitm1 = ns.NodeContainer()
+    link_cont_mitm1.Add(AttackerController)
+    link_cont_mitm1.Add(mitm1)
+    devices_cont_mitm1 = point_to_point.Install(link_cont_mitm1)
+
+    # Controller <-> MITM 2
+    link_cont_mitm2 = ns.NodeContainer()
+    link_cont_mitm2.Add(AttackerController)
+    link_cont_mitm2.Add(mitm2)
+    devices_cont_mitm2 = point_to_point.Install(link_cont_mitm2) 
+
+    # MITM 1 <-> Receiver
+    link_mitm1_receiver = ns.NodeContainer()
+    link_mitm1_receiver.Add(mitm1)
+    link_mitm1_receiver.Add(receiver)
+    devices_mitm1_receiver = point_to_point.Install(link_mitm1_receiver) 
+
+    # MITM 2 <-> Receiver
+    link_mitm2_receiver = ns.NodeContainer()
+    link_mitm2_receiver.Add(mitm2)
+    link_mitm2_receiver.Add(receiver)
+    devices_mitm2_receiver = point_to_point.Install(link_mitm2_receiver)
+
+
+    # ------------------------------------------------
+    # 3. Install Mobility & TCP/IP stack
+    # ------------------------------------------------
+
+
+    internet = ns.InternetStackHelper()
+    internet.Install(nodes)
+
+
+    # ------------------------------------------------
+    # 4. Assign IP addresses
+    # ------------------------------------------------
+
+    address = ns.Ipv4AddressHelper()
+
+    address.SetBase(ns.Ipv4Address("10.1.1.0"), ns.Ipv4Mask("255.255.255.0"))
+    interfacesSourceToCont= address.Assign(devices_source_Cont)
+
+    address.SetBase(ns.Ipv4Address("10.1.2.0"), ns.Ipv4Mask("255.255.255.0"))
+    interfacesContToMitm1 = address.Assign(devices_cont_mitm1)
+
+    address.SetBase(ns.Ipv4Address("10.1.3.0"), ns.Ipv4Mask("255.255.255.0"))
+    interfacesContToMitm2 = address.Assign(devices_cont_mitm2)
+
+    address.SetBase(ns.Ipv4Address("10.1.4.0"), ns.Ipv4Mask("255.255.255.0"))
+    interfacesMitm1ToReceiver = address.Assign(devices_mitm1_receiver)
+
+    address.SetBase(ns.Ipv4Address("10.1.5.0"), ns.Ipv4Mask("255.255.255.0"))
+    interfacesMitm2ToReceiver = address.Assign(devices_mitm2_receiver)
+
+    ns.Ipv4GlobalRoutingHelper.PopulateRoutingTables()
+
+
+    mobility = ns.MobilityHelper()
+    mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel")
+    mobility.Install(nodes)
+
+    anim = ns.AnimationInterface("DoEProj/NetworkGraphs/Attacker-Controller-animation.xml")
+    anim.SetConstantPosition(source, 0.0, 20.0)
+    anim.SetConstantPosition(AttackerController, 20.0, 30.0)
+    anim.SetConstantPosition(mitm1, 40.0, 10.0)
+    anim.SetConstantPosition(mitm2, 40.0, 30.0)
+    anim.SetConstantPosition(receiver, 100.0, 20.0)
+
+    anim.UpdateNodeDescription(source, "Source")
+    anim.UpdateNodeDescription(AttackerController, "Attacker Controller")
+    anim.UpdateNodeDescription(mitm1, "MITM 1")
+    anim.UpdateNodeDescription(mitm2, "MITM 2")
+    anim.UpdateNodeDescription(receiver, "Receiver")
+
+    # TCP receiver on Receiver node
+    victim_port = 6000
+    # remote_sink_address = ns.InetSocketAddress(ns.Ipv4Address.GetAny(), remote_port).ConvertTo()
+    # sink_helper = ns.PacketSinkHelper("ns3::TcpSocketFactory", remote_sink_address)
+    sink_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
+    sink_helper.SetAttribute(
+        "Protocol",
+        ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
+    )
+    sink_helper.SetAttribute(
+        "Local",
+        ns.AddressValue(
+            ns.InetSocketAddress(ns.Ipv4Address.GetAny(), victim_port).ConvertTo()
+    ),
+)
+
+
+    receiver_app = sink_helper.Install(receiver)
+    receiver_app.Start(ns.Seconds(1.0))
+    receiver_app.Stop(ns.Seconds(38.0))
+
+
+    # ------------------------------------------------
+    # 5. MITM Applications (MITM 1 & MITM 2 forwarding)
+    # ------------------------------------------------
+
+    mitm_port = 5000
+
+    mitm_local_address = ns.InetSocketAddress(ns.Ipv4Address.GetAny(), mitm_port).ConvertTo()
+
+    receiver_target_address1 = ns.InetSocketAddress(
+        interfacesMitm1ToReceiver.GetAddress(1), victim_port
+    ).ConvertTo()
+
+    receiver_target_address2 = ns.InetSocketAddress(
+        interfacesMitm2ToReceiver.GetAddress(1), victim_port
+    ).ConvertTo()
+
+    mitm1_helper = ns.replayAttackHelper(
+        "ns3::TcpSocketFactory", mitm_local_address, receiver_target_address1
+    )
+
+    mitm1_app = mitm1_helper.Install(mitm1)
+    mitm1_app.Start(ns.Seconds(1.0))
+    mitm1_app.Stop(ns.Seconds(38.0))
+
+
+
+    mitm2_helper = ns.ApplicationHelper("ns3::MitmByteFillApplication")
+    mitm2_helper.SetAttribute("Local", ns.AddressValue(mitm_local_address))
+    mitm2_helper.SetAttribute("Remote", ns.AddressValue(receiver_target_address2))
+    mitm2_app = mitm2_helper.Install(mitm2)
+    mitm2_app.Start(ns.Seconds(1.0))
+    mitm2_app.Stop(ns.Seconds(38.0))
+
+
+
+
+    # ------------------------------------------------
+    # 7. Attacker Controller
+    # ------------------------------------------------
+    controllerPort = 4950
+    localControllerAddress = ns.InetSocketAddress(ns.Ipv4Address.GetAny(), controllerPort).ConvertTo()
+    mitm1_remote_address =  ns.InetSocketAddress(
+            interfacesContToMitm1.GetAddress(1), mitm_port
+    ).ConvertTo()
+
+    mitm2_remote_address =  ns.InetSocketAddress(
+            interfacesContToMitm2.GetAddress(1), mitm_port
+    ).ConvertTo()
+
+    AttackerControllerHelper = ns.AttackControllerHelper("ns3::TcpSocketFactory", localControllerAddress, mitm1_remote_address, mitm2_remote_address)
+    # Begin both attacks after 100 KB total
+
+    AttackerControllerHelper.SetAttribute(
+        "MaxBytes",
+        ns.UintegerValue(100_000_000)
+    )
+
+    controllerApp = AttackerControllerHelper.Install(AttackerController)
+    controllerApp.Start(ns.Seconds(1.0))
+    controllerApp.Stop(ns.Seconds(38.0))
+
+    # ------------------------------------------------
+    # 8. TCP senders on Source 
+    # ------------------------------------------------
+
+    sender1 = ns.ApplicationHelper("ns3::LoggingBulkSendApplication")
+    sender1.SetAttribute(
+        "Protocol",
+        ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
+    )
+    sender1.SetAttribute(
+        "Remote",
+        ns.AddressValue(
+            ns.InetSocketAddress( interfacesSourceToCont.GetAddress(1), controllerPort).ConvertTo()
+        ),
+    )
+
+    sender1_app = sender1.Install(source)
+
+
+    sender1_app.Start(ns.Seconds(1.0))
+    sender1_app.Stop(ns.Seconds(38.0))
+
+    # sender2.SetAttribute("MaxBytes", ns.UintegerValue(4096))
+    # sender2.SetAttribute("SendSize", ns.UintegerValue(512))
+
+    # ------------------------------------------------
+    # 7. Run simulation
+    # ------------------------------------------------
+    ns.Simulator.Stop(ns.Seconds(40.0))
+
+
+    if (RunError == False):
+        print("Starting Noiseless TCP MITM 5-node controller led MitM simulation...")
+
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/Source-controller", devices_source_Cont)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/Controller-MitM1", devices_cont_mitm1)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/Controller-MitM2", devices_cont_mitm2)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/MitM1-2-Receiver", devices_mitm1_receiver)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/MitM2-2-Receiver", devices_mitm2_receiver)
+
+        ns.Simulator.Run()
+
+        print("Noiseless simulation finished.")
+        ns.Simulator.Destroy()
+    else:
+        print("Starting Noisy TCP MITM 4-node dual MitM simulation...")
+
+        error_mode_Sen_2_man1 = ns.CreateObject[ns.RateErrorModel]() 
+        error_mode_Man1_2_Rec =  ns.CreateObject[ns.RateErrorModel]()
+        error_mode_Sen_2_man2 =  ns.CreateObject[ns.RateErrorModel]()
+        error_mode_Man2_2_Rec = ns.CreateObject[ns.RateErrorModel]()
+
+        error_mode_Sen_2_man1.SetAttribute(
+            "ErrorRate",
+            ns.DoubleValue(ErrorRate) #0.01 is too much, to the point of nothing reaching MitM
+        )
+
+        error_mode_Sen_2_man1.SetUnit(
+            ns.RateErrorModel.ERROR_UNIT_PACKET
+        )# <--- to make a note, if this is not set, the error model assumes its default behavior
+        #that is, it runs the error rate on every single byte in the packet. If one is wrong, the whole packet gets dropped
+        #   This is bad for our big packets, so we use set unit to set a less aggressive behaviorm
+
+        #   The the above method sets our error unit to the packet, rather than the individual byte. Which is pr
+        
+        #ask prof which one is better
+
+
+        #we put these at the end of each "path". Which is good, cause our traffic goes one way
+
+        devices_cont_mitm1.Get(1).SetAttribute(
+            "ReceiveErrorModel",
+            ns.PointerValue(error_mode_Sen_2_man1)
+        )
+
+        #-----  this is getting confusing, separating them
+        # error_mode_Man_2_Rec = ns.CreateObject[ns.RateErrorModel]()
+
+        error_mode_Man1_2_Rec.SetAttribute(
+            "ErrorRate",
+            ns.DoubleValue(ErrorRate) #0.01 is too much, to the point of nothing reaching MitM
+        )
+
+        error_mode_Man1_2_Rec.SetUnit(
+            ns.RateErrorModel.ERROR_UNIT_PACKET
+        )
+
+
+        devices_mitm1_receiver.Get(1).SetAttribute(
+            "ReceiveErrorModel",
+            ns.PointerValue(error_mode_Man1_2_Rec)
+        )
+
+        #-- sender to man2
+        error_mode_Sen_2_man2.SetAttribute(
+            "ErrorRate",
+            ns.DoubleValue(ErrorRate) #0.01 is too much, to the point of nothing reaching MitM
+        )
+
+        error_mode_Sen_2_man2.SetUnit(
+            ns.RateErrorModel.ERROR_UNIT_PACKET
+        )
+
+
+        devices_cont_mitm2.Get(1).SetAttribute(
+            "ReceiveErrorModel",
+            ns.PointerValue(error_mode_Sen_2_man2)
+        )
+
+        #-
+
+        error_mode_Man2_2_Rec.SetAttribute(
+            "ErrorRate",
+            ns.DoubleValue(ErrorRate))
+
+        error_mode_Man2_2_Rec.SetUnit(
+            ns.RateErrorModel.ERROR_UNIT_PACKET
+        )
+
+        devices_mitm2_receiver.Get(1).SetAttribute(
+            "ReceiveErrorModel",
+            ns.PointerValue(error_mode_Man2_2_Rec)
+        )
+
+        # devices_mitm1_receiver
+
+        # devices_mitm2_receiver
+
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-Sender-2-MitM1-With-{round(ErrorRate * 100,2)}%-Error", devices_cont_mitm1)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-MitM1-2-Receiver-With-{round(ErrorRate * 100,2)}%-Error", devices_mitm1_receiver)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-Sender-2-Mitm2-With-{round(ErrorRate * 100,2)}%-Error", devices_cont_mitm2)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-MitM2-2-Receiver-With-{round(ErrorRate * 100,2)}%-Error", devices_mitm2_receiver)
+
+        print("Starting Noisy TCP simulation...")
+
+
+
+        ns.Simulator.Run()
+
+        print("Noisy TCP simulation finished.")
+        print("Ended at:", ns.Simulator.Now().GetSeconds())
+        ns.Simulator.Destroy()
+        print("Simulator destroyed successfully")
+    return
+
+
+#mitm 1 has replay
+runTest(RunError=False)
+
+# runTest(RunError=True, ErrorRate=0.01)
+
+# runTest(RunError=True, ErrorRate=0.05)
+
+# runTest(RunError=True, ErrorRate=0.1)
+
+# runTest(RunError=True, ErrorRate=0.2)
+
+
