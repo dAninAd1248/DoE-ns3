@@ -14,5 +14,6 @@ build_lib(
   HEADER_FILES ${DOE_HEADERS}
   LIBRARIES_TO_LINK
     ${libinternet}
+    ${libapplications}
   GENERATE_EXPORT_HEADER
 )
