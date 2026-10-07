@@ -29,21 +29,22 @@ class ControllerAttackerApplication : public MitmReplayApplication{
     ~ControllerAttackerApplication() override;
 
     protected:
+    
     void DoStartApplication() override;
     void DoStopApplication() override;
     void CancelEvents() override;
     void HandleRead(Ptr<Socket> socket) override;
     void HandleAccept(Ptr<Socket> socket, const Address& from) override;
     void SendPacket(const Ptr<Packet>& p) override;
+    void SendPacketSubTotal(const Ptr<Packet>& packet);
+    void SwitchDestination();
     // we already have a listen and sender socket from the parent, so we just need one more
     Ptr<Socket> m_SecondSenderSocket;
     uint32_t m_SecSockport;
     Address m_SecAddress;
-    
-
-
-    
-    
+    uint32_t m_switchTimer;
+    bool m_useSecondDestination = false;
+    EventId m_switchEvent;
 
 #endif
 

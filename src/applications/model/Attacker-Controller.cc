@@ -66,6 +66,13 @@ ControllerAttackerApplication::GetTypeId()
                 AddressValue(),
                 MakeAddressAccessor(&ControllerAttackerApplication::m_SecAddress),
                 MakeAddressChecker()
+            )
+            .AddAttribute(
+                "SwitchTimer",
+                "Time in seconds between switching destinations.",
+                UintegerValue(0),
+                MakeUintegerAccessor(&ControllerAttackerApplication::m_switchTimer),
+                MakeUintegerChecker<uint32_t>()
             );
 
     return tid;
@@ -154,14 +161,22 @@ ControllerAttackerApplication::DoStartApplication() // Called at time specified 
         NS_FATAL_ERROR("Failed to connect to second socket");
     }
 
+    if (m_switchTimer > 0)
+    {
+        m_switchEvent = Simulator::Schedule(
+            Seconds(m_switchTimer),
+            &ControllerAttackerApplication::SwitchDestination,
+            this);
+    }
 
-        //m_socket shall lead to injection, while secSocket shall lead to replay
+    //m_socket shall lead to injection, while secSocket shall lead to replay
 }
 
 void
 ControllerAttackerApplication::DoStopApplication() // Called at time specified by Stop
 {
     NS_LOG_FUNCTION(this);
+    CancelEvents();
     while (!m_socketList.empty()) // these are accepted sockets, close them
     {
         auto acceptedSocket = m_socketList.front();
@@ -174,6 +189,25 @@ void
 ControllerAttackerApplication::CancelEvents()
 {
     NS_LOG_FUNCTION(this);
+    Simulator::Cancel(m_switchEvent);
+}
+
+void
+ControllerAttackerApplication::SwitchDestination()
+{
+    NS_LOG_FUNCTION(this);
+
+    m_useSecondDestination = !m_useSecondDestination;
+    NS_LOG_INFO("Switched destination; using second destination: "
+                << m_useSecondDestination);
+
+    if (m_switchTimer > 0)
+    {
+        m_switchEvent = Simulator::Schedule(
+            Seconds(m_switchTimer),
+            &ControllerAttackerApplication::SwitchDestination,
+            this);
+    }
 }
 
 // --------receiver portion (Sink half) --------: 
@@ -265,15 +299,11 @@ ControllerAttackerApplication::SendPacket(const Ptr<Packet>& packet)
     m_txTrace(packet);
     m_totBytes += m_pktSize; 
     Address localAddress;
-    // Address remoteAddress1;
-
-    // Address remoteAddress2;
 
     m_socket->GetSockName(localAddress);
 
-
     if(m_totBytes < m_maxBytes){
-        NS_LOG_FUNCTION("Insert timer logic");
+        this->SendPacketSubTotal(packet);
     }
     else{
         m_socket->Send(packet);
@@ -311,6 +341,28 @@ ControllerAttackerApplication::SendPacket(const Ptr<Packet>& packet)
             &ControllerAttackerApplication::SendPacket,
             this,
             packet);
+}
+
+void
+ControllerAttackerApplication::SendPacketSubTotal(const Ptr<Packet>& packet)
+{
+    NS_LOG_FUNCTION(this << packet);
+
+    Ptr<Socket> destinationSocket =
+        m_useSecondDestination ? m_SecondSenderSocket : m_socket;
+    const Address& destinationAddress = m_useSecondDestination ? m_SecAddress : m_peer;
+
+    destinationSocket->Send(packet);
+
+    Address localAddress;
+    m_socket->GetSockName(localAddress);
+    m_txTraceWithAddresses(packet, localAddress, destinationAddress);
+
+    NS_LOG_INFO("\nAt time " << Simulator::Now().As(Time::S)
+                             << " Attacker controller application SendPacketSubTotal sent "
+                             << packet->GetSize() << " bytes to " << destinationAddress
+                             << "; using second destination: "
+                             << m_useSecondDestination);
 }
 
 } // Namespace ns3

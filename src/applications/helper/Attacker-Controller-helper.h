@@ -32,8 +32,11 @@ class AttackControllerHelper : public ApplicationHelper
      * @param address the address of the sink,
      *
      */
-    AttackControllerHelper(const std::string& protocol, const Address& localAddress, const Address& remoteAddress1, const Address& remoteAddress2)
-;
+    AttackControllerHelper(const std::string& protocol,
+                           const Address& localAddress,
+                           const Address& remoteAddress1,
+                           const Address& remoteAddress2,
+                           uint32_t switchTimer);
 };
 
 } // namespace ns3

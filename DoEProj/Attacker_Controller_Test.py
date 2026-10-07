@@ -1,3 +1,4 @@
+# NS_LOG="ControllerAttackerApplication=level_info" ./ns3 run DoEProj/Attacker_Controller_Test.py > data/controller_log.txt 2>&1
 #!/usr/bin/env python3
 import cppyy
 from ns import ns
@@ -179,7 +180,7 @@ def runTest(RunError, ErrorRate=0.2):
             interfacesContToMitm2.GetAddress(1), mitm_port
     ).ConvertTo()
 
-    AttackerControllerHelper = ns.AttackControllerHelper("ns3::TcpSocketFactory", localControllerAddress, mitm1_remote_address, mitm2_remote_address)
+    AttackerControllerHelper = ns.AttackControllerHelper("ns3::TcpSocketFactory", localControllerAddress, mitm1_remote_address, mitm2_remote_address, 5)
     # Begin both attacks after 100 KB total
 
     AttackerControllerHelper.SetAttribute(
