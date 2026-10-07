@@ -32,9 +32,9 @@ class ControllerAttackerApplication : public MitmReplayApplication{
     void DoStartApplication() override;
     void DoStopApplication() override;
     void CancelEvents() override;
-    void HandleRead(Ptr<Socket> socket);
+    void HandleRead(Ptr<Socket> socket) override;
     void HandleAccept(Ptr<Socket> socket, const Address& from) override;
-    void SendPacket(const Ptr<Packet>& p);
+    void SendPacket(const Ptr<Packet>& p) override;
     // we already have a listen and sender socket from the parent, so we just need one more
     Ptr<Socket> m_SecondSenderSocket;
     uint32_t m_SecSockport;

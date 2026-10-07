@@ -7,7 +7,7 @@
  */
 
 #ifndef CONTROLLER_HELPER_H
-#define CONTROLLERY_HELPER_H
+#define CONTROLLER_HELPER_H
 
 #include "ns3/application-helper.h"
 

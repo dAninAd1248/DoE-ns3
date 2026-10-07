@@ -100,21 +100,6 @@ ControllerAttackerApplication::DoStartApplication() // Called at time specified 
 {
     // Sender part
     NS_LOG_FUNCTION(this);
-
-    // m_socket->SetAllowBroadcast(false); //og val was true, but i don't think broadcasting from an MitM's perspective can be a good idea. 
-    // // m_socket->ShutdownRecv(); // This method disables the ability to recieve packets, we dont want that
-
-    // m_cbrRateFailSafe = m_cbrRate;
-
-    // // If we are not yet connected, there is nothing to do here,
-    // // the ConnectionComplete upcall will start timers at that time.
-    // // If we are already connected, CancelEvents did remove the events,
-    // // so we have to start them again.
-    // if (m_connected)
-    // {
-    //     ScheduleStartEvent();
-    // }
-
     
     //-------------------------------------------- Sink part ------------------------------------
     auto local = m_local;
@@ -189,25 +174,6 @@ void
 ControllerAttackerApplication::CancelEvents()
 {
     NS_LOG_FUNCTION(this);
-
-//     if (m_sendEvent.IsPending() && m_cbrRateFailSafe == m_cbrRate)
-//     { // Cancel the pending send packet event
-//         // Calculate residual bits since last packet sent
-//         Time delta(Simulator::Now() - m_lastStartTime);
-//         int64x64_t bits = delta.To(Time::S) * m_cbrRate.GetBitRate();
-//         m_residualBits += bits.GetHigh();
-//     }
-//     m_cbrRateFailSafe = m_cbrRate;
-//     Simulator::Cancel(m_sendEvent);
-//     Simulator::Cancel(m_startStopEvent);
-//     // Canceling events may cause discontinuity in sequence number if the
-//     // SeqTsSizeHeader is header, and m_unsentPacket is true
-//     if (m_unsentPacket)
-//     {
-//         NS_LOG_DEBUG("Discarding cached packet upon CancelEvents ()");
-//     }
-//     m_unsentPacket = nullptr;
-// }
 }
 
 // --------receiver portion (Sink half) --------: 
@@ -276,51 +242,12 @@ ControllerAttackerApplication::HandleRead(Ptr<Socket> socket) // can send upon r
 
 }
 
-// void
-// ControllerAttackerApplication::PacketReceived(const Ptr<Packet>& p, const Address& from, const Address& localAddress)
-// {
-//     auto itBuffer = m_buffer.find(from);
-//     if (itBuffer == m_buffer.end())
-//     {
-//         itBuffer = m_buffer.emplace(from, Create<Packet>(0)).first;
-//     }
-
-//     auto buffer = itBuffer->second;
-//     buffer->AddAtEnd(p);
-
-//     SeqTsSizeHeader header;
-//     buffer->PeekHeader(header);
-
-//     NS_ABORT_IF(header.GetSize() == 0);
-
-//     while (buffer->GetSize() >= header.GetSize())
-//     {
-//         NS_LOG_DEBUG("Removing packet of size " << header.GetSize() << " from buffer of size "
-//                                                 << buffer->GetSize());
-//         auto complete = buffer->CreateFragment(0, static_cast<uint32_t>(header.GetSize()));
-//         buffer->RemoveAtStart(static_cast<uint32_t>(header.GetSize()));
-
-//         complete->RemoveHeader(header);
-
-//         m_rxTraceWithSeqTsSize(complete, from, localAddress, header);
-
-//         if (buffer->GetSize() > header.GetSerializedSize())
-//         {
-//             buffer->PeekHeader(header);
-//         }
-//         else
-//         {
-//             break;
-//         }
-//     }
-// }
-
-
 void
 ControllerAttackerApplication::HandleAccept(Ptr<Socket> s, const Address& from)
 {
     NS_LOG_FUNCTION(this << s << from);
-    s->SetRecvCallback(MakeCallback(&ControllerAttackerApplication::HandleRead, this)); // HandleRead gets called whenever a packet arrives at the socket
+    s->SetRecvCallback(MakeCallback(&ControllerAttackerApplication::HandleRead, this));
+    // HandleRead gets called whenever a packet arrives at the socket
                                                               
     m_socketList.push_back(s);
 }
@@ -338,9 +265,9 @@ ControllerAttackerApplication::SendPacket(const Ptr<Packet>& packet)
     m_txTrace(packet);
     m_totBytes += m_pktSize; 
     Address localAddress;
-    Address remoteAddress1;
+    // Address remoteAddress1;
 
-    Address remoteAddress2;
+    // Address remoteAddress2;
 
     m_socket->GetSockName(localAddress);
 
@@ -385,12 +312,5 @@ ControllerAttackerApplication::SendPacket(const Ptr<Packet>& packet)
             this,
             packet);
 }
-
-// void
-// ControllerAttackerApplication::DoConnectionSucceeded(Ptr<Socket> socket)
-// {
-//     NS_LOG_FUNCTION(this << socket);
-//     // ScheduleStartEvent();
-// }
 
 } // Namespace ns3

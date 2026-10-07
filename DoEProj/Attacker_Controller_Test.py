@@ -236,7 +236,7 @@ def runTest(RunError, ErrorRate=0.2):
         print("Noiseless simulation finished.")
         ns.Simulator.Destroy()
     else:
-        print("Starting Noisy TCP MITM 4-node dual MitM simulation...")
+        print("Starting Noisy TCP MITM dual MitM simulation...")
 
         error_mode_Sen_2_man1 = ns.CreateObject[ns.RateErrorModel]() 
         error_mode_Man1_2_Rec =  ns.CreateObject[ns.RateErrorModel]()
