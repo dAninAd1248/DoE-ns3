@@ -98,7 +98,7 @@ def runTest(RunError, ErrorRate=0.2):
 
     anim = ns.AnimationInterface("DoEProj/NetworkGraphs/Attacker-Controller-animation.xml")
     anim.SetConstantPosition(source, 0.0, 20.0)
-    anim.SetConstantPosition(AttackerController, 20.0, 30.0)
+    anim.SetConstantPosition(AttackerController, 20.0, 20.0)
     anim.SetConstantPosition(mitm1, 40.0, 10.0)
     anim.SetConstantPosition(mitm2, 40.0, 30.0)
     anim.SetConstantPosition(receiver, 100.0, 20.0)
@@ -151,6 +151,8 @@ def runTest(RunError, ErrorRate=0.2):
         "ns3::TcpSocketFactory", mitm_local_address, receiver_target_address1
     )
 
+    mitm1_helper.SetAttribute("numPacketResent", ns.UintegerValue(2))
+
     mitm1_app = mitm1_helper.Install(mitm1)
     mitm1_app.Start(ns.Seconds(1.0))
     mitm1_app.Stop(ns.Seconds(38.0))
@@ -185,7 +187,7 @@ def runTest(RunError, ErrorRate=0.2):
 
     AttackerControllerHelper.SetAttribute(
         "MaxBytes",
-        ns.UintegerValue(100_000_000)
+        ns.UintegerValue(200_000_000)
     )
 
     controllerApp = AttackerControllerHelper.Install(AttackerController)
@@ -319,6 +321,7 @@ def runTest(RunError, ErrorRate=0.2):
         # devices_mitm1_receiver
 
         # devices_mitm2_receiver
+
 
         point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-Sender-2-MitM1-With-{round(ErrorRate * 100,2)}%-Error", devices_cont_mitm1)
         point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-MitM1-2-Receiver-With-{round(ErrorRate * 100,2)}%-Error", devices_mitm1_receiver)

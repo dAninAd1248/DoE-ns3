@@ -1,15 +1,3 @@
-//
-// Copyright (c) 2006 Georgia Tech Research Corporation
-//
-// SPDX-License-Identifier: GPL-2.0-only
-//
-// Author: George F. Riley<riley@ece.gatech.edu>
-//
-
-// ns3 - On/Off Data Source Application class
-// George F. Riley, Georgia Tech, Spring 2007
-// Adapted from ApplicationOnOff in GTNetS.
-
 #include "replay-attack-MitM.h"
 
 #include "ns3/boolean.h"
@@ -98,6 +86,11 @@ MitmReplayApplication::GetTypeId()
                           BooleanValue(false),
                           MakeBooleanAccessor(&MitmReplayApplication::m_enableSeqTsSizeHeader),
                           MakeBooleanChecker())
+            .AddAttribute("numPacketResent",
+                          "Indicates the number of times a packet is resent",
+                          UintegerValue(0),
+                          MakeUintegerAccessor(&MitmReplayApplication::m_numResent),
+                          MakeUintegerChecker<uint64_t>())
             .AddTraceSource("TxWithAddresses",
                             "A new packet is created and is sent",
                             MakeTraceSourceAccessor(&MitmReplayApplication::m_txTraceWithAddresses),
@@ -248,33 +241,6 @@ MitmReplayApplication::DoStartApplication() // Called at time specified by Start
         MakeNullCallback<bool, Ptr<Socket>, const Address&>(),
         MakeCallback(&MitmReplayApplication::HandleAccept, this)
     );
-    // m_socket->Listen();
-    // // m_socket->ShutdownSend(); // we need to be able to send
-    // m_socket->SetRecvCallback(MakeCallback(&MitmReplayApplication::HandleRead, this));
-    // // m_socket->SetRecvPktInfo(false); // IF using TCP, this should be set to false
-
-    // m_socket->SetAcceptCallback(MakeNullCallback<bool, Ptr<Socket>, const Address&>(),
-    //                             MakeCallback(&MitmReplayApplication::HandleAccept, this)); // this is the call back used for when we gat a packet
-
-    // m_socket->SetCloseCallbacks(MakeCallback(&MitmReplayApplication::HandlePeerClose, this),
-    //                             MakeCallback(&MitmReplayApplication::HandlePeerError, this));
-
-    // if (m_local.IsInvalid())
-    // {
-    //     auto local = Inet6SocketAddress(Ipv6Address::GetAny(), m_port);
-    //     if (m_socket6->Bind(local) == -1)
-    //     {
-    //         NS_FATAL_ERROR("Failed to bind socket");
-    //     }
-    //     m_socket6->Listen();
-    //     // m_socket6->ShutdownSend(); // we need send
-    //     m_socket6->SetRecvCallback(MakeCallback(&MitmReplayApplication::HandleRead, this));
-    //     m_socket6->SetRecvPktInfo(false);
-    //     m_socket6->SetAcceptCallback(MakeNullCallback<bool, Ptr<Socket>, const Address&>(),
-    //                                  MakeCallback(&MitmReplayApplication::HandleAccept, this));
-    //     m_socket6->SetCloseCallbacks(MakeCallback(&MitmReplayApplication::HandlePeerClose, this),
-    //                                  MakeCallback(&MitmReplayApplication::HandlePeerError, this));
-    // }
 }
 
 void
@@ -287,6 +253,7 @@ MitmReplayApplication::DoStopApplication() // Called at time specified by Stop
         m_socketList.pop_front();
         acceptedSocket->Close();
     }
+    Simulator::Cancel(m_sendEvent);
 }
 
 void
@@ -294,24 +261,6 @@ MitmReplayApplication::CancelEvents()
 {
     NS_LOG_FUNCTION(this);
 
-//     if (m_sendEvent.IsPending() && m_cbrRateFailSafe == m_cbrRate)
-//     { // Cancel the pending send packet event
-//         // Calculate residual bits since last packet sent
-//         Time delta(Simulator::Now() - m_lastStartTime);
-//         int64x64_t bits = delta.To(Time::S) * m_cbrRate.GetBitRate();
-//         m_residualBits += bits.GetHigh();
-//     }
-//     m_cbrRateFailSafe = m_cbrRate;
-//     Simulator::Cancel(m_sendEvent);
-//     Simulator::Cancel(m_startStopEvent);
-//     // Canceling events may cause discontinuity in sequence number if the
-//     // SeqTsSizeHeader is header, and m_unsentPacket is true
-//     if (m_unsentPacket)
-//     {
-//         NS_LOG_DEBUG("Discarding cached packet upon CancelEvents ()");
-//     }
-//     m_unsentPacket = nullptr;
-// }
 }
 
 // --------receiver portion (Sink half) --------: 
@@ -373,7 +322,7 @@ MitmReplayApplication::HandleRead(Ptr<Socket> socket) // can send upon read
                 PacketReceived(packet, from, localAddress);
             }
         }
-        this->m_listenSocket->ShutdownRecv();
+        // this->m_listenSocket->ShutdownRecv();
         SendPacket(packet);
     }
 
@@ -469,23 +418,6 @@ MitmReplayApplication::ScheduleNextTx() // this will be my main func, I'll sched
 {
     NS_LOG_FUNCTION(this);
 
-    // if (m_maxBytes == 0 || m_totBytes < m_maxBytes)
-    // {
-    //     NS_ABORT_MSG_IF(m_residualBits > m_pktSize * 8,
-    //                     "Calculation to compute next send time will overflow");
-    //     uint32_t bits = m_pktSize * 8 - m_residualBits;
-    //     NS_LOG_LOGIC("bits = " << bits);
-    //     Time nextTime(
-    //         Seconds(bits / static_cast<double>(m_cbrRate.GetBitRate()))); // Time till next packet
-    //     NS_LOG_LOGIC("nextTime = " << nextTime.As(Time::S));
-    //     m_sendEvent = Simulator::Schedule(nextTime, &MitmReplayApplication::SendPacket, this);
-    // }
-    // else
-    // {
-    //     // All done, cancel any pending events and close connection
-    //     CancelEvents();
-    //     CloseSocket();
-    // }
 
     //Comented for implementation purposes
 }
@@ -515,8 +447,16 @@ MitmReplayApplication::SendPacket(const Ptr<Packet>& packet)
 {
     NS_LOG_FUNCTION(this);
 
+
+    if (m_totResent >= m_numResent)
+    {
+        m_totResent = 0;
+        return;
+    }
+
     m_pktSize = packet->GetSize();
     m_socket->Send(packet);
+    m_totResent++;
 
     m_txTrace(packet);
     m_totBytes += m_pktSize;    
@@ -539,37 +479,6 @@ MitmReplayApplication::SendPacket(const Ptr<Packet>& packet)
             this,
             packet);
 
-
-    // m_pktSize = packet->GetSize();
-    // actual = m_socket->Send(packet);
-
-    // if ((unsigned)actual == m_pktSize)
-    // {
-    //     m_txTrace(packet);
-    //     m_totBytes += m_pktSize;
-    //     m_unsentPacket = nullptr;
-    //         /* code */
-        
-    //     Address localAddress;
-    //     m_socket->GetSockName(localAddress);
-    //     if (InetSocketAddress::IsMatchingType(m_peer))
-    //     {   
-    //         NS_LOG_INFO("\nAt time " << Simulator::Now().As(Time::S) << " MitM-Replay application sent "
-    //                                << packet->GetSize() << " bytes to "
-    //                                << InetSocketAddress::ConvertFrom(m_peer).GetIpv4() << " port "
-    //                                << InetSocketAddress::ConvertFrom(m_peer).GetPort()
-    //                                << " total Tx " << m_totBytes << " bytes");
-    //         m_txTraceWithAddresses(packet, localAddress, InetSocketAddress::ConvertFrom(m_peer));
-    // }
-    // else
-    // {
-    //     NS_LOG_DEBUG("Unable to send packet; actual " << actual << " size " << m_pktSize
-    //                                                   << "; caching for later attempt");
-    //     m_unsentPacket = packet;
-    // }
-    // m_residualBits = 0;
-    // m_lastStartTime = Simulator::Now();
-    // // ScheduleNextTx(); //Comented for implementation purposes
 }
 
 void

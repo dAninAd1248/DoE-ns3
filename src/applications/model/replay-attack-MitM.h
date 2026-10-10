@@ -261,6 +261,8 @@ class MitmReplayApplication :  public SourceApplication
     Ptr<Socket> m_socket6; //!< IPv6 Socket (used if only port is specified)
 
     Ptr<Socket> m_listenSocket;
+    uint32_t m_numResent;
+    uint32_t m_totResent{0};
     uint32_t m_port;   
     Ptr<RandomVariableStream> m_onTime;  //!< rng for On Time
     Ptr<RandomVariableStream> m_offTime; //!< rng for Off Time
