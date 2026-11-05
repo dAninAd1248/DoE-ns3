@@ -153,7 +153,7 @@ def runTest(RunError, ErrorRate=0.2):
 
     mitm1_helper.SetAttribute("numPacketResent", ns.UintegerValue(2))
 
-    mitm1_app = mitm1_helper.Install(mitm1)
+    mitm1_app = mitm1_helper.Install(mitm1) 
     mitm1_app.Start(ns.Seconds(1.0))
     mitm1_app.Stop(ns.Seconds(38.0))
 
@@ -164,7 +164,7 @@ def runTest(RunError, ErrorRate=0.2):
     mitm2_helper.SetAttribute("Remote", ns.AddressValue(receiver_target_address2))
     mitm2_app = mitm2_helper.Install(mitm2)
     mitm2_app.Start(ns.Seconds(1.0))
-    mitm2_app.Stop(ns.Seconds(38.0))
+    mitm2_app.Stop(ns.Seconds(38.0)) 
 
 
 
@@ -239,19 +239,21 @@ def runTest(RunError, ErrorRate=0.2):
         print("Noiseless simulation finished.")
         ns.Simulator.Destroy()
     else:
-        print("Starting Noisy TCP MITM dual MitM simulation...")
+        print(f"Starting Noisy TCP MITM dual MitM simulation with {ErrorRate}% error rate...")
 
-        error_mode_Sen_2_man1 = ns.CreateObject[ns.RateErrorModel]() 
+        error_mode_Sen_2_Cont = ns.CreateObject[ns.RateErrorModel]() 
+        error_mode_Cont_2_man1 = ns.CreateObject[ns.RateErrorModel]()
+        error_mode_Cont_2_man2 = ns.CreateObject[ns.RateErrorModel]()
         error_mode_Man1_2_Rec =  ns.CreateObject[ns.RateErrorModel]()
-        error_mode_Sen_2_man2 =  ns.CreateObject[ns.RateErrorModel]()
         error_mode_Man2_2_Rec = ns.CreateObject[ns.RateErrorModel]()
 
-        error_mode_Sen_2_man1.SetAttribute(
+        #sen 2 controller
+        error_mode_Sen_2_Cont.SetAttribute(
             "ErrorRate",
             ns.DoubleValue(ErrorRate) #0.01 is too much, to the point of nothing reaching MitM
         )
 
-        error_mode_Sen_2_man1.SetUnit(
+        error_mode_Sen_2_Cont.SetUnit(
             ns.RateErrorModel.ERROR_UNIT_PACKET
         )# <--- to make a note, if this is not set, the error model assumes its default behavior
         #that is, it runs the error rate on every single byte in the packet. If one is wrong, the whole packet gets dropped
@@ -264,14 +266,46 @@ def runTest(RunError, ErrorRate=0.2):
 
         #we put these at the end of each "path". Which is good, cause our traffic goes one way
 
-        devices_cont_mitm1.Get(1).SetAttribute(
+        devices_source_Cont.Get(1).SetAttribute(
             "ReceiveErrorModel",
-            ns.PointerValue(error_mode_Sen_2_man1)
+            ns.PointerValue(error_mode_Sen_2_Cont)
         )
 
         #-----  this is getting confusing, separating them
         # error_mode_Man_2_Rec = ns.CreateObject[ns.RateErrorModel]()
 
+        #controller 2 man1
+
+        error_mode_Cont_2_man1.SetAttribute(
+            "ErrorRate",
+            ns.DoubleValue(ErrorRate) #0.01 is too much, to the point of nothing reaching MitM
+        )
+        error_mode_Cont_2_man1.SetUnit(
+            ns.RateErrorModel.ERROR_UNIT_PACKET
+        )
+
+        devices_cont_mitm1.Get(1).SetAttribute(
+            "ReceiveErrorModel",
+            ns.PointerValue(error_mode_Cont_2_man1)
+        )
+
+        #-- Controller to man2
+        error_mode_Cont_2_man2.SetAttribute(
+            "ErrorRate",
+            ns.DoubleValue(ErrorRate) #0.01 is too much, to the point of nothing reaching MitM
+        )
+
+        error_mode_Cont_2_man2.SetUnit(
+            ns.RateErrorModel.ERROR_UNIT_PACKET
+        )
+
+
+        devices_cont_mitm2.Get(1).SetAttribute(
+            "ReceiveErrorModel",
+            ns.PointerValue(error_mode_Cont_2_man2)
+        )
+
+        #man1 2 reciver
         error_mode_Man1_2_Rec.SetAttribute(
             "ErrorRate",
             ns.DoubleValue(ErrorRate) #0.01 is too much, to the point of nothing reaching MitM
@@ -287,23 +321,8 @@ def runTest(RunError, ErrorRate=0.2):
             ns.PointerValue(error_mode_Man1_2_Rec)
         )
 
-        #-- sender to man2
-        error_mode_Sen_2_man2.SetAttribute(
-            "ErrorRate",
-            ns.DoubleValue(ErrorRate) #0.01 is too much, to the point of nothing reaching MitM
-        )
 
-        error_mode_Sen_2_man2.SetUnit(
-            ns.RateErrorModel.ERROR_UNIT_PACKET
-        )
-
-
-        devices_cont_mitm2.Get(1).SetAttribute(
-            "ReceiveErrorModel",
-            ns.PointerValue(error_mode_Sen_2_man2)
-        )
-
-        #-
+        #-man 2 reciver
 
         error_mode_Man2_2_Rec.SetAttribute(
             "ErrorRate",
@@ -323,11 +342,13 @@ def runTest(RunError, ErrorRate=0.2):
         # devices_mitm2_receiver
 
 
-        point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-Sender-2-MitM1-With-{round(ErrorRate * 100,2)}%-Error", devices_cont_mitm1)
-        point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-MitM1-2-Receiver-With-{round(ErrorRate * 100,2)}%-Error", devices_mitm1_receiver)
-        point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-Sender-2-Mitm2-With-{round(ErrorRate * 100,2)}%-Error", devices_cont_mitm2)
-        point_to_point.EnablePcap(f"DoEProj/pcapFiles/dual-mitm-tcp-replay-attack-MitM2-2-Receiver-With-{round(ErrorRate * 100,2)}%-Error", devices_mitm2_receiver)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/Source-controller-With-{round(ErrorRate * 100,2)}%-Error", devices_source_Cont)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/Controller-MitM1-With-{round(ErrorRate * 100,2)}%-Error", devices_cont_mitm1)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/Controller-MitM2-With-{round(ErrorRate * 100,2)}%-Error", devices_cont_mitm2)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/MitM1-2-Receiver-With-{round(ErrorRate * 100,2)}%-Error", devices_mitm1_receiver)
+        point_to_point.EnablePcap(f"DoEProj/pcapFiles/AttackerController/MitM2-2-Receiver-With-{round(ErrorRate * 100,2)}%-Error", devices_mitm2_receiver)
 
+        #mitm1 has replay, #mitm2 has bytefill
         print("Starting Noisy TCP simulation...")
 
 
@@ -344,12 +365,12 @@ def runTest(RunError, ErrorRate=0.2):
 #mitm 1 has replay
 runTest(RunError=False)
 
-# runTest(RunError=True, ErrorRate=0.01)
+runTest(RunError=True, ErrorRate=0.01)
 
-# runTest(RunError=True, ErrorRate=0.05)
+runTest(RunError=True, ErrorRate=0.05)
 
-# runTest(RunError=True, ErrorRate=0.1)
+runTest(RunError=True, ErrorRate=0.1)
 
-# runTest(RunError=True, ErrorRate=0.2)
+runTest(RunError=True, ErrorRate=0.2)
 
 

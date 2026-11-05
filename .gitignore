@@ -5,10 +5,20 @@ data/*
 *.orig
 *.patch
 *.rej
-
+*.clang-format
+*.clang-tidy
+*.codespellrc
+.editorconfig
+.gitignore
+.markdownlint.yml
+.ns3.supp
+*.json
+*.txt
 *.o
 *.pyc
 *.pyo
+
+/DoEProj/NetworkGraphs
 
 *.cwnd
 *.dat

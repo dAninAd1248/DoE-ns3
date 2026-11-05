@@ -31,9 +31,9 @@ while true; do
             # 1. RUN TESTS
             # --------------------------------------
             while true; do
-                choice=$(whiptail --title "Digital Twin Testbed" --menu "What would you want to run tests on?" 16 78 4 \
-                    "1" "Digital Twin" \
-                    "2" "Microgrid" \
+                choice=$(whiptail --title "Run Tests" --menu "What would you want to run tests on?" 16 78 4 \
+                    "1" "Digital Twin Testbed" \
+                    "2" "Microgrid Testbed" \
                     "3" "Back to Main Menu" 3>&1 1>&2 2>&3)
 
                 if [ $? -ne 0 ]; then
@@ -58,22 +58,27 @@ while true; do
                             case $sub_choice in
                                 "1")
                                     latency=$(whiptail --title "Run Custom Test" --inputbox "Latency (ms):" 8 78 3>&1 1>&2 2>&3)
-                                    bandwidth=$(whiptail --title "Run Custom Test" --inputbox "Bandwidth:" 8 78 3>&1 1>&2 2>&3)
-                                    packet_loss=$(whiptail --title "Run Custom Test" --inputbox "Packet Loss:" 8 78 3>&1 1>&2 2>&3)
-                                    jitter=$(whiptail --title "Run Custom Test" --inputbox "Jitter:" 8 78 3>&1 1>&2 2>&3)
+                                    bandwidth=$(whiptail --title "Run Custom Test" --inputbox "Bandwidth (Mbps):" 8 78 3>&1 1>&2 2>&3)
+                                    packet_loss=$(whiptail --title "Run Custom Test" --inputbox "Packet Loss (%):" 8 78 3>&1 1>&2 2>&3)
+                                    jitter=$(whiptail --title "Run Custom Test" --inputbox "Jitter (ms):" 8 78 3>&1 1>&2 2>&3)
 
-                                    whiptail --title "Run Custom Test" --msgbox "Latency: $latency\nBandwidth: $bandwidth\nPacket Loss: $packet_loss\nJitter: $jitter" 12 78
+                                    whiptail --title "Run Custom Test" --msgbox "Latency: $latency (ms) \nBandwidth: $bandwidth (Mbps) \nPacket Loss: $packet_loss (%) \nJitter: $jitter (ms)" 12 78
+                                    {
+                                        for ((i = 0 ; i <= 100 ; i+=5)); do
+                                            sleep 0.1
+                                            echo $i
+                                            done
+                                    } | whiptail --gauge "Running custom test with specified parameters..." 6 50 0
+                                    
+                                    whiptail --title "Run Custom Test" --msgbox "Custom test completed successfully. If you'd like to view the output or logs, please go to the view output/logs section." 8 78 100
                                     ;;
                                 "2")
                                     {
-                                        for i in $(seq 0 10 100); do
-                                            echo "$i"
-                                            echo -e "# Progress: $i%"
-                                            sleep 0.3
-                                        done
-                                    } | whiptail --title "False Data Injection Progress" --gauge "Running False Data Injection Attack..." 8 78 0
+                                        whiptail --title "Viewing Output / Logs" --msgbox "This feature is under development. (In here we would be able to see the pcap files to choose from)" 8 78
 
-                                    whiptail --title "False Data Injection Attack" --msgbox "False Data Injection Attack Completed!" 8 78
+
+                                    }
+                                    
                                     ;;
                                 "3")
                                     break
@@ -82,7 +87,45 @@ while true; do
                         done
                         ;;
                     "2")
-                        whiptail --title "Digital Twin Testbed" --msgbox "Viewing Digital Twin..." 8 78
+
+                        #--------------------------------------
+                        # MICROGRID SIMULATIONS
+                        #--------------------------------------
+                        while true; do
+                            sub_choice=$(whiptail --title "Microgrid Testbed" --menu "Please choose an option:" 15 78 3 \
+                                "1" "Run Custom Test" \
+                                "2" "View Output / Logs" \
+                                "3" "Back" 3>&1 1>&2 2>&3)
+
+                            if [ $? -ne 0 ]; then
+                                break
+                            fi
+
+                            case $sub_choice in
+                                "1")
+                                    latency=$(whiptail --title "Run Custom Test" --inputbox "Latency (ms):" 8 78 3>&1 1>&2 2>&3)
+                                    bandwidth=$(whiptail --title "Run Custom Test" --inputbox "Bandwidth (Mbps):" 8 78 3>&1 1>&2 2>&3)
+                                    packet_loss=$(whiptail --title "Run Custom Test" --inputbox "Packet Loss (%):" 8 78 3>&1 1>&2 2>&3)
+                                    jitter=$(whiptail --title "Run Custom Test" --inputbox "Jitter (ms):" 8 78 3>&1 1>&2 2>&3)
+
+                                    whiptail --title "Run Custom Test" --msgbox "Latency: $latency (ms) \nBandwidth: $bandwidth (Mbps) \nPacket Loss: $packet_loss (%) \nJitter: $jitter (ms)" 12 78
+                                    {
+                                        for ((i = 0 ; i <= 100 ; i+=5)); do
+                                            sleep 0.1
+                                            echo $i
+                                            done
+                                    } | whiptail --gauge "Running custom test with specified parameters..." 6 50 0
+
+                                    whiptail --title "Run Custom Test" --msgbox "Custom test completed successfully. If you'd like to view the output or logs, please go to the view output/logs section." 8 78
+                                    ;;
+                                "2")
+                                    whiptail --title "Viewing Output / Logs" --msgbox "This feature is under development. (In here we would be able to see the pcap files to choose from)" 8 78
+                                    ;;
+                                "3")
+                                    break
+                                    ;;
+                            esac
+                        done
                         ;;
                     "3")
                         break
@@ -96,14 +139,13 @@ while true; do
 
         "2")
             # --------------------------------------
-            # 2. MICROGRID TESTBED
+            # 2. VIEW OUTPUT / LOGS
             # --------------------------------------
             while true; do
-                choice=$(whiptail --title "Microgrid Testbed" --menu "Welcome, $username! Please choose an option:" 16 78 4 \
-                    "1" "Run Microgrid Simulations" \
-                    "2" "View Microgrid Status" \
-                    "3" "Analyze Microgrid Data / View pcap files" \
-                    "4" "Back to Main Menu" 3>&1 1>&2 2>&3)
+                choice=$(whiptail --title "Choose device" --menu "Welcome, $username! Please choose which device to view outputs/logs for:" 16 78 4 \
+                    "1" "Digital Twin Testbed" \
+                    "2" "Microgrid Testbed" \
+                    "3" "Back to Main Menu" 3>&1 1>&2 2>&3)
 
                 if [ $? -ne 0 ]; then
                     break
@@ -111,52 +153,16 @@ while true; do
 
                 case $choice in
                     "1")
-                        while true; do
-                            sub_choice=$(whiptail --title "Microgrid Simulations" --menu "Please choose a simulation to run:" 15 78 3 \
-                                "1" "Replay Attack" \
-                                "2" "False Data Injection Attack" \
-                                "3" "Back to Microgrid Menu" 3>&1 1>&2 2>&3)
+                         whiptail --title "Viewing Output / Logs" --msgbox "This feature is under development. (In here we would be able to see the pcap files to choose from)" 8 78
 
-                            if [ $? -ne 0 ]; then
-                                break
-                            fi
-
-                            case $sub_choice in
-                                "1")
-                                    {
-                                        for i in $(seq 0 10 100); do
-                                            echo "$i"
-                                            echo -e "# Progress: $i%"
-                                            sleep 0.3
-                                        done
-                                    } | whiptail --title "Replay Attack Progress" --gauge "Running Replay Attack on Microgrid..." 8 78 0
-
-                                    whiptail --title "Replay Attack" --msgbox "Replay Attack Completed!" 8 78
-                                    ;;
-                                "2")
-                                    {
-                                        for i in $(seq 0 10 100); do
-                                            echo "$i"
-                                            echo -e "# Progress: $i%"
-                                            sleep 0.3
-                                        done
-                                    } | whiptail --title "False Data Injection Progress" --gauge "Running False Data Injection Attack on Microgrid..." 8 78 0
-
-                                    whiptail --title "False Data Injection Attack" --msgbox "False Data Injection Attack Completed!" 8 78
-                                    ;;
-                                "3")
-                                    break
-                                    ;;
-                            esac
-                        done
-                        ;;
+                            # This feature is under development
+                            ;;
                     "2")
-                        whiptail --title "Microgrid Testbed" --msgbox "Viewing Microgrid..." 8 78
-                        ;;
+                        whiptail --title "Viewing Output / Logs" --msgbox "This feature is under development. (In here we would be able to see the pcap files to choose from)" 8 78
+
+                            # This feature is under development
+                            ;;
                     "3")
-                        whiptail --title "Microgrid Testbed" --msgbox "Analyzing Microgrid Data / Viewing pcap files..." 8 78
-                        ;;
-                    "4")
                         break
                         ;;
                 esac
