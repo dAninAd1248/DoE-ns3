@@ -1,0 +1,341 @@
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Any
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, status
+from pydantic import BaseModel, Field
+
+
+app = FastAPI(
+    title="Microgrid Testbed Management API",
+    description="Prototype API for managing network emulation tests.",
+    version="0.1.0",
+)
+
+
+# ---------------------------------------------------------------------
+# Models
+# ---------------------------------------------------------------------
+
+class TestStatus(str, Enum):
+    CREATED = "CREATED"
+    QUEUED = "QUEUED"
+    PREPARING = "PREPARING"
+    RUNNING = "RUNNING"
+    STOPPING = "STOPPING"
+    CLEANING_UP = "CLEANING_UP"
+    COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
+    FAILED = "FAILED"
+
+
+class NetworkConfiguration(BaseModel):
+    latency_ms: float = Field(default=50, ge=0)
+    jitter_ms: float = Field(default=5, ge=0)
+    packet_loss_percent: float = Field(default=1, ge=0, le=100)
+    bandwidth_mbps: float = Field(default=100, gt=0)
+
+
+class TestConfiguration(BaseModel):
+    duration_seconds: int = Field(default=300, gt=0)
+    network: NetworkConfiguration = Field(
+        default_factory=NetworkConfiguration
+    )
+    applications: dict[str, Any] = Field(default_factory=dict)
+
+
+class TestCreate(BaseModel):
+    name: str
+    description: str = ""
+    configuration: TestConfiguration = Field(
+        default_factory=TestConfiguration
+    )
+
+
+# ---------------------------------------------------------------------
+# Dummy in-memory data
+# ---------------------------------------------------------------------
+
+tests: dict[str, dict] = {}
+
+resources = {
+    "physical-testbed-001": {
+        "id": "physical-testbed-001",
+        "type": "microgrid-testbed",
+        "status": "AVAILABLE",
+        "allocated_to": None,
+        "health": "HEALTHY",
+    }
+}
+
+# Simulated worker state
+worker = {
+    "status": "IDLE",
+    "active_test": None,
+}
+
+
+# ---------------------------------------------------------------------
+# Helper functions
+# ---------------------------------------------------------------------
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def get_test(test_id: str) -> dict:
+    test = tests.get(test_id)
+
+    if test is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Test not found",
+        )
+
+    return test
+
+
+def get_queue_position(test_id: str):
+    queued = [
+        test_id
+        for test_id, test in tests.items()
+        if tests[test_id]["status"] == TestStatus.QUEUED
+    ]
+
+    try:
+        return queued.index(test_id) + 1
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------------
+# 1. Create test
+# POST /api/v1/tests
+# ---------------------------------------------------------------------
+
+@app.post(
+    "/api/v1/tests",
+    status_code=status.HTTP_201_CREATED,
+)
+def create_test(request: TestCreate):
+
+    test_id = f"test-{uuid4().hex[:8]}"
+
+    test = {
+        "id": test_id,
+        "name": request.name,
+        "description": request.description,
+        "configuration": request.configuration.model_dump(),
+        "status": TestStatus.CREATED,
+        "created_at": now(),
+        "started_at": None,
+        "completed_at": None,
+        "resource_id": None,
+        "logs": [],
+        "components": {},
+    }
+
+    tests[test_id] = test
+
+    return {
+        "id": test_id,
+        "name": test["name"],
+        "status": test["status"],
+        "created_at": test["created_at"],
+    }
+
+
+# ---------------------------------------------------------------------
+# 2. List tests
+# GET /api/v1/tests
+# ---------------------------------------------------------------------
+
+@app.get("/api/v1/tests")
+def list_tests():
+
+    return {
+        "tests": [
+            {
+                "id": test["id"],
+                "name": test["name"],
+                "status": test["status"],
+                "created_at": test["created_at"],
+            }
+            for test in tests.values()
+        ],
+        "total": len(tests),
+    }
+
+
+# ---------------------------------------------------------------------
+# 3. Get test details
+# GET /api/v1/tests/{id}
+# ---------------------------------------------------------------------
+
+@app.get("/api/v1/tests/{test_id}")
+def get_test_details(test_id: str):
+
+    test = get_test(test_id)
+
+    return test
+
+
+# ---------------------------------------------------------------------
+# 4. Start test
+# POST /api/v1/tests/{id}/start
+# ---------------------------------------------------------------------
+
+@app.post(
+    "/api/v1/tests/{test_id}/start",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_test(test_id: str):
+
+    test = get_test(test_id)
+
+    if test["status"] != TestStatus.CREATED:
+        raise HTTPException(
+            status_code=409,
+            detail="Test cannot be started in its current state",
+        )
+
+    test["status"] = TestStatus.QUEUED
+
+    # Dummy FIFO scheduler: start immediately if resource is available.
+    resource = resources["physical-testbed-001"]
+
+    if (
+        resource["status"] == "AVAILABLE"
+        and worker["status"] == "IDLE"
+    ):
+        resource["status"] = "BUSY"
+        resource["allocated_to"] = test_id
+
+        worker["status"] = "RUNNING"
+        worker["active_test"] = test_id
+
+        test["status"] = TestStatus.RUNNING
+        test["started_at"] = now()
+        test["resource_id"] = resource["id"]
+
+        test["components"] = {
+            "ns3": "RUNNING",
+            "ai_controller": "RUNNING",
+            "physical_twin": "RUNNING",
+            "digital_twin": "RUNNING",
+        }
+
+        test["logs"].append({
+            "timestamp": now(),
+            "message": "Test started (simulated).",
+        })
+
+    return {
+        "id": test_id,
+        "status": test["status"],
+        "position_in_queue": get_queue_position(test_id),
+    }
+
+
+# ---------------------------------------------------------------------
+# 5. Cancel test
+# POST /api/v1/tests/{id}/cancel
+# ---------------------------------------------------------------------
+
+@app.post("/api/v1/tests/{test_id}/cancel")
+def cancel_test(test_id: str):
+
+    test = get_test(test_id)
+
+    if test["status"] in (
+        TestStatus.COMPLETED,
+        TestStatus.CANCELLED,
+        TestStatus.FAILED,
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Test is already in a terminal state",
+        )
+
+    test["status"] = TestStatus.CANCELLED
+    test["completed_at"] = now()
+
+    # Release resource if this test owns it.
+    resource = resources["physical-testbed-001"]
+
+    if resource["allocated_to"] == test_id:
+        resource["status"] = "AVAILABLE"
+        resource["allocated_to"] = None
+
+        worker["status"] = "IDLE"
+        worker["active_test"] = None
+
+    test["components"] = {
+        component: "STOPPED"
+        for component in test["components"]
+    }
+
+    test["logs"].append({
+        "timestamp": now(),
+        "message": "Test cancelled (simulated).",
+    })
+
+    return {
+        "id": test_id,
+        "status": test["status"],
+    }
+
+
+# ---------------------------------------------------------------------
+# 6. Get test logs
+# GET /api/v1/tests/{id}/logs
+# ---------------------------------------------------------------------
+
+@app.get("/api/v1/tests/{test_id}/logs")
+def get_test_logs(test_id: str):
+
+    test = get_test(test_id)
+
+    return {
+        "test_id": test_id,
+        "logs": test["logs"],
+    }
+
+
+# ---------------------------------------------------------------------
+# 7. List physical resources
+# GET /api/v1/resources
+# ---------------------------------------------------------------------
+
+@app.get("/api/v1/resources")
+def list_resources():
+
+    return {
+        "resources": list(resources.values()),
+        "total": len(resources),
+    }
+
+
+# ---------------------------------------------------------------------
+# 8. System health
+# GET /api/v1/system/health
+# ---------------------------------------------------------------------
+
+@app.get("/api/v1/system/health")
+def system_health():
+
+    resource = resources["physical-testbed-001"]
+
+    return {
+        "backend": "HEALTHY",
+        "scheduler": "RUNNING",
+        "worker": worker["status"],
+        "physical_resource": resource["status"],
+        "queue_length": sum(
+            1
+            for test in tests.values()
+            if test["status"] == TestStatus.QUEUED
+        ),
+    }
