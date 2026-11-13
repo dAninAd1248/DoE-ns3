@@ -11,10 +11,12 @@ build_lib(
     helper/replay-attack-MitM-helper.cc
     helper/MitM_Interpolation-helper.cc
     helper/micro-grid-sim-helper.cc
+    helper/message-sender-application-helper.cc
     model/Attacker-Controller.cc
     model/micro-grid-sim.cc
     model/replay-attack-MitM.cc
     model/MitM_Interpolation-application.cc
+    model/message-sender-application.cc
     model/application-packet-probe.cc
     model/bulk-send-application.cc
     model/onoff-application.cc
@@ -49,12 +51,14 @@ build_lib(
     helper/replay-attack-MitM-helper.h
     helper/MitM_Interpolation-helper.h
     helper/micro-grid-sim-helper.h
+    helper/message-sender-application-helper.h
     model/Attacker-Controller.h
     model/replay-attack-MitM.h    
     model/Mitm_Interpolation-application.h
     model/micro-grid-sim.h
     model/application-packet-probe.h
     model/bulk-send-application.h
+    model/message-sender-application.h
     model/onoff-application.h
     model/packet-loss-counter.h
     model/packet-sink.h

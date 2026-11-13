@@ -45,8 +45,16 @@ LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
     {
         payload << std::setw(2) << static_cast<unsigned>(byte) << ' ';
     }
-
-    NS_LOG_INFO("PacketSink payload (" << bytes.size() << " bytes): " << payload.str());
+    std::string text(bytes.begin(), bytes.end());
+    // NS_LOG_INFO("PacketSink payload (" << bytes.size() << " bytes): " << payload.str());
+    NS_LOG_INFO(
+    "PacketSink payload (" 
+    << bytes.size() 
+    << " bytes): " 
+    // << payload.str()
+    <<". Recovered text: "
+    << text
+    );
 }
 
 } // namespace ns3

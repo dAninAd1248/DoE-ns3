@@ -107,7 +107,7 @@ ns.Simulator.Stop(ns.Seconds(10.0))
 
 print("Starting TCP simulation...")
 
-point_to_point.EnablePcapAll("tcp-demo")
+# point_to_point.EnablePcapAll("tcp-demo")
 
 ns.Simulator.Run()
 

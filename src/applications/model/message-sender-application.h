@@ -1,0 +1,52 @@
+#ifndef STRING_SENDER_APPLICATION_H
+#define STRING_SENDER_APPLICATION_H
+
+#include "ns3/address.h"
+#include "ns3/application.h"
+#include "ns3/ptr.h"
+#include "ns3/socket.h"
+#include "ns3/type-id.h"
+
+#include <cstddef>
+#include <string>
+
+namespace ns3
+{
+
+class StringSenderApplication : public Application
+{
+public:
+    static TypeId GetTypeId();
+
+    StringSenderApplication();
+    ~StringSenderApplication() override;
+
+protected:
+    void DoDispose() override;
+
+private:
+    void StartApplication() override;
+    void StopApplication() override;
+
+    void ConnectionSucceeded(Ptr<Socket> socket);
+    void ConnectionFailed(Ptr<Socket> socket);
+
+    void HandleSend(Ptr<Socket> socket, uint32_t txSpace);
+
+    void SendRemainingData();
+
+    Ptr<Socket> m_socket;
+
+    Address m_peer;
+
+    std::string m_message;
+
+    // Number of application bytes already handed to TCP
+    std::size_t m_offset{0};
+
+    bool m_connected{false};
+};
+
+} // namespace ns3
+
+#endif

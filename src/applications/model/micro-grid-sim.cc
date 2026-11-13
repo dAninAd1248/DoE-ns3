@@ -431,7 +431,7 @@ ControllerApplication::CancelEvents()
 void
 ControllerApplication::HandlePhysRead(Ptr<Socket> physSocket) // can send upon read
 {
-    NS_LOG_FUNCTION(this << physSocket);
+    // NS_LOG_FUNCTION(this << physSocket);
     Address from;
     while (auto packet = physSocket->RecvFrom(from))
     {
@@ -442,19 +442,19 @@ ControllerApplication::HandlePhysRead(Ptr<Socket> physSocket) // can send upon r
         m_totalRx += packet->GetSize();
         if (InetSocketAddress::IsMatchingType(from))
         {
-            NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
-                                   << packet->GetSize() << " bytes from "
-                                   << InetSocketAddress::ConvertFrom(from).GetIpv4() << " port "
-                                   << InetSocketAddress::ConvertFrom(from).GetPort() << " total Rx "
-                                   << m_totalRx << " bytes");
+            // NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
+            //                        << packet->GetSize() << " bytes from "
+            //                        << InetSocketAddress::ConvertFrom(from).GetIpv4() << " port "
+            //                        << InetSocketAddress::ConvertFrom(from).GetPort() << " total Rx "
+            //                        << m_totalRx << " bytes");
         }
         else if (Inet6SocketAddress::IsMatchingType(from))
         {
-            NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
-                                   << packet->GetSize() << " bytes from "
-                                   << Inet6SocketAddress::ConvertFrom(from).GetIpv6() << " port "
-                                   << Inet6SocketAddress::ConvertFrom(from).GetPort()
-                                   << " total Rx " << m_totalRx << " bytes");
+            // NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
+            //                        << packet->GetSize() << " bytes from "
+            //                        << Inet6SocketAddress::ConvertFrom(from).GetIpv6() << " port "
+            //                        << Inet6SocketAddress::ConvertFrom(from).GetPort()
+            //                        << " total Rx " << m_totalRx << " bytes");
         }
 
         if (!m_rxTrace.IsEmpty() || !m_rxTraceWithoutAddress.IsEmpty() ||
@@ -506,53 +506,80 @@ ControllerApplication::HandleDigiRead(Ptr<Socket> digiSocket) // can send upon r
         { // EOF
             break;
         }
+    // (void)from;
+    // std::vector<uint8_t> bytes(packet->GetSize());
+    // packet->CopyData(bytes.data(), bytes.size());
+
+    // std::ostringstream payload;
+    // payload << std::hex << std::setfill('0');
+    // for (uint8_t byte : bytes)
+    // {
+    //     payload << std::setw(2) << static_cast<unsigned>(byte) << ' ';
+    // }
+    // std::string text(bytes.begin(), bytes.end());
+    // // NS_LOG_INFO("PacketSink payload (" << bytes.size() << " bytes): " << payload.str());
+    // NS_LOG_INFO(
+    // "PacketSink payload (" 
+    // << bytes.size() 
+    // << " bytes): " 
+    // << payload.str()
+    // <<". Recovered text: "
+    // << text
+    // );
+
+        
         m_totalRx += packet->GetSize();
-        if (InetSocketAddress::IsMatchingType(from))
-        {
-            NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
-                                   << packet->GetSize() << " bytes from "
-                                   << InetSocketAddress::ConvertFrom(from).GetIpv4() << " port "
-                                   << InetSocketAddress::ConvertFrom(from).GetPort() << " total Rx "
-                                   << m_totalRx << " bytes");
-        }
-        else if (Inet6SocketAddress::IsMatchingType(from))
-        {
-            NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
-                                   << packet->GetSize() << " bytes from "
-                                   << Inet6SocketAddress::ConvertFrom(from).GetIpv6() << " port "
-                                   << Inet6SocketAddress::ConvertFrom(from).GetPort()
-                                   << " total Rx " << m_totalRx << " bytes");
-        }
+        // if (InetSocketAddress::IsMatchingType(from))
+        // {
+        //     NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
+        //                            << packet->GetSize() << " bytes from "
+        //                            << InetSocketAddress::ConvertFrom(from).GetIpv4() << " port "
+        //                            << InetSocketAddress::ConvertFrom(from).GetPort() << " total Rx "
+        //                            << m_totalRx << " bytes");
+        // }
+        // else if (Inet6SocketAddress::IsMatchingType(from))
+        // {
+        //     NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
+        //                            << packet->GetSize() << " bytes from "
+        //                            << Inet6SocketAddress::ConvertFrom(from).GetIpv6() << " port "
+        //                            << Inet6SocketAddress::ConvertFrom(from).GetPort()
+        //                            << " total Rx " << m_totalRx << " bytes");
+        // }
 
-        if (!m_rxTrace.IsEmpty() || !m_rxTraceWithoutAddress.IsEmpty() ||
-            !m_rxTraceWithAddresses.IsEmpty() ||
-            (!m_rxTraceWithSeqTsSize.IsEmpty() && m_enableSeqTsSizeHeader))
-        {
-            Address localAddress;
-            Ipv4PacketInfoTag interfaceInfo;
-            Ipv6PacketInfoTag interface6Info;
-            if (packet->RemovePacketTag(interfaceInfo))
-            {
-                localAddress = InetSocketAddress(interfaceInfo.GetAddress(), m_digiPort);
-            }
-            else if (packet->RemovePacketTag(interface6Info))
-            {
-                localAddress = Inet6SocketAddress(interface6Info.GetAddress(), m_digiPort);
-            }
-            else
-            {
-                digiSocket->GetSockName(localAddress);
-            }
-            m_rxTraceWithoutAddress(packet);
-            m_rxTrace(packet, from);
-            m_rxTraceWithAddresses(packet, from, localAddress);
+        // if (!m_rxTrace.IsEmpty() || !m_rxTraceWithoutAddress.IsEmpty() ||
+        //     !m_rxTraceWithAddresses.IsEmpty() ||
+        //     (!m_rxTraceWithSeqTsSize.IsEmpty() && m_enableSeqTsSizeHeader))
+        // {
+        //     Address localAddress;
+        //     Ipv4PacketInfoTag interfaceInfo;
+        //     Ipv6PacketInfoTag interface6Info;
+        //     if (packet->RemovePacketTag(interfaceInfo))
+        //     {
+        //         localAddress = InetSocketAddress(interfaceInfo.GetAddress(), m_digiPort);
+        //     }
+        //     else if (packet->RemovePacketTag(interface6Info))
+        //     {
+        //         localAddress = Inet6SocketAddress(interface6Info.GetAddress(), m_digiPort);
+        //     }
+        //     else
+        //     {
+        //         digiSocket->GetSockName(localAddress);
+        //     }
+        //     m_rxTraceWithoutAddress(packet);
+        //     m_rxTrace(packet, from);
+        //     m_rxTraceWithAddresses(packet, from, localAddress);
 
-            if (!m_rxTraceWithSeqTsSize.IsEmpty() && m_enableSeqTsSizeHeader)
-            {
-                PacketReceived(packet, from, localAddress);
-            }
-        }
+        //     if (!m_rxTraceWithSeqTsSize.IsEmpty() && m_enableSeqTsSizeHeader)
+        //     {
+        //         PacketReceived(packet, from, localAddress);
+        //     }
+        // }
         // this->m_listenSocket->ShutdownRecv();
+        NS_LOG_INFO("At time " << Simulator::Now().As(Time::S) << " packet sink received "
+                        << packet->GetSize() << " bytes from "
+                        << InetSocketAddress::ConvertFrom(from).GetIpv4() << " port "
+                        << InetSocketAddress::ConvertFrom(from).GetPort() << " total Rx "
+                        << m_totalRx << " bytes");
         DigiSendPacket(packet); //switc
 
     }
@@ -713,24 +740,24 @@ ControllerApplication::PhysSendPacket(const Ptr<Packet>& packet)
     Address peerAddress;
     m_sendSocket_phys->GetSockName(localAddress);
     m_sendSocket_phys->GetPeerName(peerAddress);
-    NS_LOG_FUNCTION(this << "Local adress: " << localAddress << " Peer adress: " << peerAddress);
+    // NS_LOG_FUNCTION(this << "Local adress: " << localAddress << " Peer adress: " << peerAddress);
 
     if (InetSocketAddress::IsMatchingType(peerAddress))
     {   
-        NS_LOG_INFO("\nAt time " << Simulator::Now().As(Time::S) << " Micro grid application sent "
-                                << packet->GetSize() << " bytes to "
-                                << InetSocketAddress::ConvertFrom(peerAddress).GetIpv4() << " port "
-                                << InetSocketAddress::ConvertFrom(peerAddress).GetPort()
-                                << " total Tx " << m_totBytes << " bytes");
+        // NS_LOG_INFO("\nAt time " << Simulator::Now().As(Time::S) << " Micro grid application sent "
+        //                         << packet->GetSize() << " bytes to "
+        //                         << InetSocketAddress::ConvertFrom(peerAddress).GetIpv4() << " port "
+        //                         << InetSocketAddress::ConvertFrom(peerAddress).GetPort()
+        //                         << " total Tx " << m_totBytes << " bytes");
         m_txTraceWithAddresses(packet, localAddress, InetSocketAddress::ConvertFrom(peerAddress));
         
     }
-    m_sendEvent =
-        Simulator::Schedule(
-            MilliSeconds(250),
-            &ControllerApplication::PhysSendPacket,
-            this,
-            packet);
+    // m_sendEvent =
+    //     Simulator::Schedule(
+    //         MilliSeconds(250),
+    //         &ControllerApplication::PhysSendPacket,
+    //         this,
+    //         packet);
 
 }
 
@@ -740,7 +767,29 @@ ControllerApplication::DigiSendPacket(const Ptr<Packet>& packet)
 {
 
     m_pktSize = packet->GetSize();
-    m_sendSocket_digi->Send(packet);
+    std::vector<uint8_t> bytes(packet->GetSize());
+
+    if (!bytes.empty())
+    {
+        packet->CopyData(bytes.data(), bytes.size());
+
+        std::string text(bytes.begin(), bytes.end());
+
+        NS_LOG_INFO(
+            "Forwarding packet: size="
+            << packet->GetSize()
+            << " text=\""
+            << text
+            << "\""
+        );
+    }
+    else
+    {
+        NS_LOG_WARN("Attempted to forward an empty packet");
+    }
+    Ptr<Packet> outgoingPacket = packet->Copy();
+
+    m_sendSocket_digi->Send(outgoingPacket);
 
     m_txTrace(packet);
     m_totBytes += m_pktSize;    
@@ -761,13 +810,13 @@ ControllerApplication::DigiSendPacket(const Ptr<Packet>& packet)
         m_txTraceWithAddresses(packet, localAddress, InetSocketAddress::ConvertFrom(peerAddress));
         
     }
-    m_sendEvent =
-        Simulator::Schedule(
-            MilliSeconds(250),
-            &ControllerApplication
-        ::DigiSendPacket,
-            this,
-            packet);
+    // m_sendEvent =
+    //     Simulator::Schedule(
+    //         MilliSeconds(250),
+    //         &ControllerApplication
+    //     ::DigiSendPacket,
+    //         this,
+    //         packet);
 }
 
 void

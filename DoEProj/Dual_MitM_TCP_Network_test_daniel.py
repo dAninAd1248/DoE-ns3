@@ -108,7 +108,7 @@ def runTest(RunError, ErrorRate=0.2):
         ns.AddressValue(
             ns.InetSocketAddress(ns.Ipv4Address.GetAny(), victim_port).ConvertTo()
     ),
-)
+    )
 
 
     sink_app = sink_helper.Install(receiver)
