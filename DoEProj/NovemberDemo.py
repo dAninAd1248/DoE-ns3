@@ -6,7 +6,7 @@ from ns import ns
 # ------------------------------------------------
 # 1. Create two nodes
 # ------------------------------------------------
-def runTest(RunError, ErrorRate=0.2):
+def runTest(RunError, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital Twin?", microGridArgs="Hello. Am I in the Micro Grid?"):
     nodes = ns.NodeContainer()
     nodes.Create(6)
 
@@ -116,24 +116,30 @@ def runTest(RunError, ErrorRate=0.2):
 
     digi_port = 4998
 
-    # digi_address = ns.InetSocketAddress( #this is the local one, need a remote one
-    #     ns.Ipv4Address.GetAny(),
-    #     digi_port
-    # ).ConvertTo()
+
 
     #LoggingPacketSink
+    if(digitalTwinArgs != None):
+        digi_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
+        digi_helper.SetAttribute(
+                "Protocol",
+                ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
+            )
+        digi_helper.SetAttribute(
+                "Local",
+                ns.AddressValue(
+                    ns.InetSocketAddress(ns.Ipv4Address.GetAny(), digi_port).ConvertTo()
+            ),
+            )
+    else:
+        digi_address = ns.InetSocketAddress( 
+        ns.Ipv4Address.GetAny(),
+        digi_port).ConvertTo()
+        digi_helper = ns.PacketSinkHelper(
+        "ns3::TcpSocketFactory",
+        digi_address
 
-    digi_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
-    digi_helper.SetAttribute(
-            "Protocol",
-            ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
-        )
-    digi_helper.SetAttribute(
-            "Local",
-            ns.AddressValue(
-                ns.InetSocketAddress(ns.Ipv4Address.GetAny(), digi_port).ConvertTo()
-        ),
-        )
+    )
 
     digi_app = digi_helper.Install(nodes.Get(2))
 
@@ -154,33 +160,24 @@ def runTest(RunError, ErrorRate=0.2):
 
     phys_port = 4999
     
-    phys_address = ns.InetSocketAddress( #this is the local one, need a remote one
-        ns.Ipv4Address.GetAny(),
-        phys_port
-    ).ConvertTo()
+    # phys_address = ns.InetSocketAddress( #this is the local one, need a remote one
+    #     ns.Ipv4Address.GetAny(),
+    #     phys_port
+    # ).ConvertTo()
 
     #LoggingPacketSink
 
-    phys_helper = ns.PacketSinkHelper(
-        "ns3::TcpSocketFactory",
-        phys_address
-
-    )
-
-    # victim_sink = ns.ApplicationHelper("ns3::LoggingPacketSink")
-    # victim_sink.SetAttribute(
-    #     "Protocol",
-    #     ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
-    # )
-    # victim_sink.SetAttribute(
-    #     "Local",
-    #     ns.AddressValue(
-    #         ns.InetSocketAddress(ns.Ipv4Address.GetAny(), victim_port).ConvertTo()
-    #     ),
-    # )
-
-
-    # sink_app = victim_sink.Install(nodes.Get(2))
+    phys_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
+    phys_helper.SetAttribute(
+            "Protocol",
+            ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
+        )
+    phys_helper.SetAttribute(
+            "Local",
+            ns.AddressValue(
+                ns.InetSocketAddress(ns.Ipv4Address.GetAny(), phys_port).ConvertTo()
+        ),
+        )
     phys_app = phys_helper.Install(nodes.Get(3))
 
     phys_app.Start(ns.Seconds(1.0))
@@ -234,28 +231,24 @@ def runTest(RunError, ErrorRate=0.2):
     # ------------------------------------------------
     # 6. TCP sender
     # ------------------------------------------------
-    # Sebas code
 
-    # Controller IP address for the sender to target
-    controller_ip = interfacesSou2Con.GetAddress(1)
+    if(microGridArgs != None):
+        sender_2_Phys_con_remote_address = ns.InetSocketAddress(
+            interfacesSou2Con.GetAddress(1), #remembber, these interfaces have two nodes, so [0,1]
+            physTwinPort
+        ).ConvertTo()
 
+        senderPhys = ns.StringSenderHelper(sender_2_Phys_con_remote_address)
+        # Send 100 KB total
+        senderPhys.SetAttribute(
+            "Message",
+            ns.StringValue(microGridArgs)
+        )
 
-    sender_2_Phys_con_remote_address = ns.InetSocketAddress(
-        interfacesSou2Con.GetAddress(1), #remembber, these interfaces have two nodes, so [0,1]
-        physTwinPort
-    ).ConvertTo()
+        senderPhys_app = senderPhys.Install(nodes.Get(0))
 
-    senderPhys = ns.StringSenderHelper(sender_2_Phys_con_remote_address)
-    # Send 100 KB total
-    senderPhys.SetAttribute(
-        "Message",
-        ns.StringValue("Hello, Am I in the phys twin?")
-    )
-
-    senderPhys_app = senderPhys.Install(nodes.Get(0))
-
-    senderPhys_app.Start(ns.Seconds(1.0))
-    senderPhys_app.Stop(ns.Seconds(10.0))
+        senderPhys_app.Start(ns.Seconds(1.0))
+        senderPhys_app.Stop(ns.Seconds(10.0))
 
     # digital sender 
 
@@ -265,46 +258,19 @@ def runTest(RunError, ErrorRate=0.2):
     ).ConvertTo()
 
 
+    if(digitalTwinArgs != None):
+        senderDigi = ns.StringSenderHelper(sender_2_Digi_con_address)
 
-    senderDigi = ns.StringSenderHelper(sender_2_Digi_con_address)
+        # Send 100 KB total
+        senderDigi.SetAttribute(
+            "Message",
+            ns.StringValue(digitalTwinArgs)
+        )
 
-    # Send 100 KB total
-    senderDigi.SetAttribute(
-        "Message",
-        ns.StringValue("Hello, Am I in the digi twin?")
-    )
+        senderDigi_app = senderDigi.Install(nodes.Get(0))
 
-    senderDigi_app = senderDigi.Install(nodes.Get(0))
-
-    senderDigi_app.Start(ns.Seconds(1.0))
-    senderDigi_app.Stop(ns.Seconds(10.0))
-    # remote_address = ns.InetSocketAddress(
-    #     interfacesSen2MitM.GetAddress(1),
-    #     senPort
-    # ).ConvertTo()
-
-
-    
-    # sender_remote_address = ns.InetSocketAddress(
-    #     interfacesSen2MitM.GetAddress(1),
-    #     5000
-    # ).ConvertTo()
-
-    # sender = ns.BulkSendHelper(
-    #     "ns3::TcpSocketFactory",
-    #     sender_remote_address
-    # )
-
-    # # Send 100 KB total
-    # sender.SetAttribute(
-    #     "MaxBytes",
-    #     ns.UintegerValue(100_000)
-    # )
-
-    # sender_app = sender.Install(nodes.Get(0))
-
-    # sender_app.Start(ns.Seconds(1.0))
-    # sender_app.Stop(ns.Seconds(10.0))
+        senderDigi_app.Start(ns.Seconds(1.0))
+        senderDigi_app.Stop(ns.Seconds(10.0))
 
 
 
@@ -405,5 +371,5 @@ def runTest(RunError, ErrorRate=0.2):
     #     ns.Simulator.Destroy()
     return
 
-runTest(RunError=False)
+runTest(RunError=False, digitalTwinArgs="Voltage = 300MW. Current = 200MA. Phase = 500MA") #this is were daniel's inputs go
 # runTest(RunError=True)

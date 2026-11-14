@@ -137,20 +137,7 @@ def runTest(RunError, ErrorRate=0.2):
         "ns3::TcpSocketFactory",
         phys_address
     )
-    # victim_sink = ns.ApplicationHelper("ns3::LoggingPacketSink")
-    # victim_sink.SetAttribute(
-    #     "Protocol",
-    #     ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
-    # )
-    # victim_sink.SetAttribute(
-    #     "Local",
-    #     ns.AddressValue(
-    #         ns.InetSocketAddress(ns.Ipv4Address.GetAny(), victim_port).ConvertTo()
-    #     ),
-    # )
 
-
-    # sink_app = victim_sink.Install(nodes.Get(2))
     digi_app = digi_helper.Install(nodes.Get(2))
     phys_app = phys_helper.Install(nodes.Get(3))
 

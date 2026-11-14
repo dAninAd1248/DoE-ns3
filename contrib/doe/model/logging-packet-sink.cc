@@ -5,6 +5,8 @@
 
 #include <iomanip>
 #include <sstream>
+#include <iostream>
+#include <fstream>
 #include <vector>
 
 namespace ns3
@@ -55,6 +57,10 @@ LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
     <<". Recovered text: "
     << text
     );
+
+    std::ofstream file("DoEProj/appFileExecutionTestLogs/logTest.txt");
+    file << text;
+    file.close();
 }
 
 } // namespace ns3
