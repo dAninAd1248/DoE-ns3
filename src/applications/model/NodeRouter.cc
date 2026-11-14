@@ -10,7 +10,7 @@
 // George F. Riley, Georgia Tech, Spring 2007
 // Adapted from ApplicationOnOff in GTNetS.
 
-#include "micro-grid-sim.h"
+#include "NodeRouter.h"
 
 #include "ns3/boolean.h"
 #include "ns3/data-rate.h"

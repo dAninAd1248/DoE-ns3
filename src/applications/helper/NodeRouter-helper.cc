@@ -1,4 +1,4 @@
-#include "micro-grid-sim-helper.h"
+#include "NodeRouter-helper.h"
 
 #include "ns3/string.h"
 
