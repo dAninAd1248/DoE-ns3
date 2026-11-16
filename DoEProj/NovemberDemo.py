@@ -93,18 +93,18 @@ def runTest(RunError, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital
 
     ns.Ipv4GlobalRoutingHelper.PopulateRoutingTables() #this is to help controller with its multiple connections
 
-    # anim = ns.AnimationInterface("DoEProj/NetworkGraphs/NovemberMicroicroGrid.xml")
-    #                                         #positions(Horizontal,vertical)
-    # anim.SetConstantPosition(nodes.Get(0), 0.0, 20.0)
-    # anim.SetConstantPosition(nodes.Get(1), 50.0, 20.0)
-    # anim.SetConstantPosition(nodes.Get(2), 80.0, 10.0)
-    # anim.SetConstantPosition(nodes.Get(3), 80.0, 30.0)
+    anim = ns.AnimationInterface("DoEProj/NetworkGraphs/NovemberMicroGrid.xml")
+                                            #positions(Horizontal,vertical)
+    anim.SetConstantPosition(nodes.Get(0), 0.0, 20.0)
+    anim.SetConstantPosition(nodes.Get(1), 50.0, 20.0)
+    anim.SetConstantPosition(nodes.Get(2), 80.0, 10.0)
+    anim.SetConstantPosition(nodes.Get(3), 80.0, 30.0)
 
 
-    # anim.UpdateNodeDescription(nodes.Get(0), "Source")
-    # anim.UpdateNodeDescription(nodes.Get(1), "Router")
-    # anim.UpdateNodeDescription(nodes.Get(2), "DigiTwin Controller")
-    # anim.UpdateNodeDescription(nodes.Get(3), "Microgrid Controller")
+    anim.UpdateNodeDescription(nodes.Get(0), "Source")
+    anim.UpdateNodeDescription(nodes.Get(1), "Router")
+    anim.UpdateNodeDescription(nodes.Get(2), "DigiTwin Controller")
+    anim.UpdateNodeDescription(nodes.Get(3), "Microgrid Controller")
 
 
 #----- apps zone 
