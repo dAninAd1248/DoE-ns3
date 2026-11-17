@@ -1,15 +1,33 @@
 #!/usr/bin/env python3
 # NS_LOG="ReplayMitMApplication=level_all|prefix_time|prefix_node|prefix_func|prefix_level" ./ns3 run DoEProj/MitMReplayTest.py
 from ns import ns
+import argparse
+
+import sys
+print(sys.argv, "\n\n")
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--digitalTwinArgs", type=str, default="Hello. Am I in the Digital Twin?")
+parser.add_argument("--microGridArgs", type=str, default="Hello. Am I in the Micro Grid?")
+parser.add_argument("--digiFilePath", type=str, default="DoEProj/appFileExecutionTestLogs/digiLogTest.txt")
+parser.add_argument("--physFilePath", type=str, default="DoEProj/appFileExecutionTestLogs/physLogTest.txt")
+parser.add_argument("--ErrorRate", type=float, default=0.0)
+
+args = parser.parse_args()
 
 #is it because phys port is sending to digi twin?
 # ------------------------------------------------
 # 1. Create two nodes
 # ------------------------------------------------
-def runTest(RunError, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital Twin?", microGridArgs="Hello. Am I in the Micro Grid?"):
+def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital Twin?", microGridArgs="Hello. Am I in the Micro Grid?", digiFilePath="DoEProj/appFileExecutionTestLogs/digiLogTest.txt", physFilePath="DoEProj/appFileExecutionTestLogs/physLogTest.txt"):
     nodes = ns.NodeContainer()
-    nodes.Create(6)
+    nodes.Create(4)
 
+    digitalTwinArgs = args.digitalTwinArgs
+    microGridArgs = args.microGridArgs
+    digiFilePath = args.digiFilePath
+    physFilePath = args.physFilePath
     #this segment below is for making the graph
 
     # ------------------------------------------------
@@ -36,14 +54,14 @@ def runTest(RunError, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital
 
     # Node 1 <-> Node 2
     linkController2DigiTwin = ns.NodeContainer()
-    linkController2DigiTwin .Add(nodes.Get(1))
-    linkController2DigiTwin .Add(nodes.Get(2))
+    linkController2DigiTwin.Add(nodes.Get(1))
+    linkController2DigiTwin.Add(nodes.Get(2))
 
     devicesC2DT = point_to_point.Install(linkController2DigiTwin)
 
     linkController2PhysTwin = ns.NodeContainer()
-    linkController2PhysTwin .Add(nodes.Get(1))
-    linkController2PhysTwin .Add(nodes.Get(3))
+    linkController2PhysTwin.Add(nodes.Get(1))
+    linkController2PhysTwin.Add(nodes.Get(3))
 
     devicesC2PT = point_to_point.Install(linkController2PhysTwin)
 
@@ -123,14 +141,17 @@ def runTest(RunError, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital
         digi_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
         digi_helper.SetAttribute(
                 "Protocol",
-                ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
-            )
+                ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),)
         digi_helper.SetAttribute(
                 "Local",
                 ns.AddressValue(
                     ns.InetSocketAddress(ns.Ipv4Address.GetAny(), digi_port).ConvertTo()
             ),
             )
+        digi_helper.SetAttribute(
+            "FilePath",
+            ns.StringValue(digiFilePath)
+        )
     else:
         digi_address = ns.InetSocketAddress( 
         ns.Ipv4Address.GetAny(),
@@ -166,18 +187,30 @@ def runTest(RunError, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital
     # ).ConvertTo()
 
     #LoggingPacketSink
+    if(microGridArgs != None):
+        phys_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
+        phys_helper.SetAttribute(
+                "Protocol",
+                ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
+            )
+        phys_helper.SetAttribute(
+                "Local",
+                ns.AddressValue(
+                    ns.InetSocketAddress(ns.Ipv4Address.GetAny(), phys_port).ConvertTo()
+            ),
+            )
+        phys_helper.SetAttribute(
+                "FilePath",
+                ns.StringValue(physFilePath)
+            )
+    else:
+        phys_address = ns.InetSocketAddress( 
+        ns.Ipv4Address.GetAny(),
+        phys_port).ConvertTo()
 
-    phys_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
-    phys_helper.SetAttribute(
-            "Protocol",
-            ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
-        )
-    phys_helper.SetAttribute(
-            "Local",
-            ns.AddressValue(
-                ns.InetSocketAddress(ns.Ipv4Address.GetAny(), phys_port).ConvertTo()
-        ),
-        )
+        phys_helper = ns.PacketSinkHelper(
+        "ns3::TcpSocketFactory",
+        phys_address)
     phys_app = phys_helper.Install(nodes.Get(3))
 
     phys_app.Start(ns.Seconds(1.0))
@@ -371,5 +404,8 @@ def runTest(RunError, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital
     #     ns.Simulator.Destroy()
     return
 
-runTest(RunError=False, digitalTwinArgs="Voltage = 300MW. Current = 200MA. Phase = 500MA") #this is were daniel's inputs go
+runTest(RunError=False, args=args) #this is were daniel's inputs go
 # runTest(RunError=True)
+
+
+# CPPYY_UNCAUGHT_QUIET=1 NS_LOG="LoggingPacketSink=level_all|prefix_time|prefix_node|prefix_func|prefix_level" ./ns3 run DoEProj/NovemberDemo.py -- --digitalTwinArgs="Voltage = 300MW. Current = 200MA. Phase = 500MA" --microGridArgs="Voltage = 50MW. Current = 540MA. Phase = 120MA" --digiFilePath=DoEProj/appFileExecutionTestLogs/digiLogTest.txt --physFilePath=DoEProj/appFileExecutionTestLogs/physLogTest.txt

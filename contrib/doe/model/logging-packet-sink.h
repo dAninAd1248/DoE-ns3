@@ -19,6 +19,7 @@ class LoggingPacketSink : public PacketSink
 
   private:
     void LogPayload(Ptr<const Packet> packet, const Address& from);
+    std::string m_filePath;
 };
 
 } // namespace ns3

@@ -8,6 +8,7 @@
 #include <iostream>
 #include <fstream>
 #include <vector>
+#include "ns3/string.h"
 
 namespace ns3
 {
@@ -22,7 +23,11 @@ LoggingPacketSink::GetTypeId()
         TypeId("ns3::LoggingPacketSink")
             .SetParent<PacketSink>()
             .SetGroupName("Applications")
-            .AddConstructor<LoggingPacketSink>();
+            .AddConstructor<LoggingPacketSink>()
+            .AddAttribute("FilePath", "Name of path used to store the info received",
+            StringValue(""),
+            MakeStringAccessor(&LoggingPacketSink::m_filePath),
+            MakeStringChecker());
     return tid;
 }
 
@@ -58,7 +63,8 @@ LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
     << text
     );
 
-    std::ofstream file("DoEProj/appFileExecutionTestLogs/logTest.txt");
+    NS_LOG_INFO("Opening file: " << m_filePath);
+    std::ofstream file(m_filePath);
     file << text;
     file.close();
 }
