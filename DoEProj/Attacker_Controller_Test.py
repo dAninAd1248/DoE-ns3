@@ -204,6 +204,10 @@ def runTest(RunError, ErrorRate=0.2):
         ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
     )
     sender1.SetAttribute(
+        "EnableSeqTsSizeHeader",
+        ns.BooleanValue(True),
+    )
+    sender1.SetAttribute(
         "Remote",
         ns.AddressValue(
             ns.InetSocketAddress( interfacesSourceToCont.GetAddress(1), controllerPort).ConvertTo()
@@ -365,12 +369,12 @@ def runTest(RunError, ErrorRate=0.2):
 #mitm 1 has replay
 runTest(RunError=False)
 
-runTest(RunError=True, ErrorRate=0.01)
+# runTest(RunError=True, ErrorRate=0.01)
 
-runTest(RunError=True, ErrorRate=0.05)
+# runTest(RunError=True, ErrorRate=0.05)
 
-runTest(RunError=True, ErrorRate=0.1)
+# runTest(RunError=True, ErrorRate=0.1)
 
-runTest(RunError=True, ErrorRate=0.2)
+# runTest(RunError=True, ErrorRate=0.2)
 
 
