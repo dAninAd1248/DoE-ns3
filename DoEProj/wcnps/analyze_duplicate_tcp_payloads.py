@@ -60,7 +60,10 @@ def analyze_pcap(pcap_path, tshark):
 
     payloads = {}
     occurrences = defaultdict(list)
+    varying_payloads = {}
+    varying_occurrences = defaultdict(list)
     qualifying_frame_count = 0
+    varying_frame_count = 0
 
     for line in result.stdout.splitlines():
         fields = line.split("\t")
@@ -84,16 +87,53 @@ def analyze_pcap(pcap_path, tshark):
             }
         )
 
+        if len(set(payload)) > 1:
+            varying_frame_count += 1
+            varying_payloads.setdefault(payload_hash, payload)
+            varying_occurrences[payload_hash].append(
+                {
+                    "frame": int(frame_number),
+                    "stream": int(stream) if stream else None,
+                    "source_port": int(source_port) if source_port else None,
+                    "destination_port": int(destination_port) if destination_port else None,
+                    "sequence": sequence,
+                    "tcp_length": int(length),
+                }
+            )
+
     duplicate_groups = []
     for payload_hash, occurrences_list in occurrences.items():
         if len(occurrences_list) > 1:
             duplicate_groups.append((payloads[payload_hash], occurrences_list))
 
     duplicate_groups.sort(key=lambda group: len(group[1]), reverse=True)
-    return duplicate_groups, qualifying_frame_count
+
+    varying_duplicate_groups = []
+    for payload_hash, occurrences_list in varying_occurrences.items():
+        if len(occurrences_list) > 1:
+            varying_duplicate_groups.append(
+                (varying_payloads[payload_hash], occurrences_list)
+            )
+
+    varying_duplicate_groups.sort(
+        key=lambda group: len(group[1]),
+        reverse=True,
+    )
+    return (
+        duplicate_groups,
+        varying_duplicate_groups,
+        qualifying_frame_count,
+        varying_frame_count,
+    )
 
 
-def print_report(pcap_path, duplicate_groups, qualifying_frame_count):
+def print_report(
+    pcap_path,
+    duplicate_groups,
+    varying_duplicate_groups,
+    qualifying_frame_count,
+    varying_frame_count,
+):
     print(f"\n{pcap_path}")
     print("-" * len(str(pcap_path)))
 
@@ -128,6 +168,41 @@ def print_report(pcap_path, duplicate_groups, qualifying_frame_count):
             f"{occurrence_histogram[occurrence_count]} group(s)"
         )
 
+    varying_duplicate_frame_count = sum(
+        len(occurrences) for _, occurrences in varying_duplicate_groups
+    )
+    varying_duplicate_rate = (
+        varying_duplicate_frame_count / varying_frame_count * 100
+        if varying_frame_count
+        else 0.0
+    )
+    varying_occurrence_histogram = Counter(
+        len(occurrences) for _, occurrences in varying_duplicate_groups
+    )
+
+    print("\n  Excluding constant-byte payloads")
+    print(
+        f"    Qualifying varying-byte frames: {varying_frame_count}"
+    )
+    print(
+        f"    Frames with duplicate varying payloads: "
+        f"{varying_duplicate_frame_count} "
+        f"({varying_duplicate_rate:.2f}% of varying-byte frames)"
+    )
+    print(
+        f"    Duplicate varying payload groups: "
+        f"{len(varying_duplicate_groups)}"
+    )
+    print("    Occurrences-per-duplicate-group histogram:")
+    if varying_occurrence_histogram:
+        for occurrence_count in sorted(varying_occurrence_histogram):
+            print(
+                f"      {occurrence_count} occurrences: "
+                f"{varying_occurrence_histogram[occurrence_count]} group(s)"
+            )
+    else:
+        print("      No duplicate varying-byte payload groups")
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -157,15 +232,33 @@ def main():
     csv_files = []
     total_qualifying_frames = 0
     total_duplicate_frames = 0
+    total_varying_frames = 0
+    total_varying_duplicate_frames = 0
     for pcap_path in pcaps:
         try:
-            duplicate_groups, qualifying_frame_count = analyze_pcap(pcap_path, tshark)
+            (
+                duplicate_groups,
+                varying_duplicate_groups,
+                qualifying_frame_count,
+                varying_frame_count,
+            ) = analyze_pcap(pcap_path, tshark)
             duplicate_frame_count = sum(
                 len(occurrences) for _, occurrences in duplicate_groups
             )
+            varying_duplicate_frame_count = sum(
+                len(occurrences) for _, occurrences in varying_duplicate_groups
+            )
             total_qualifying_frames += qualifying_frame_count
             total_duplicate_frames += duplicate_frame_count
-            print_report(pcap_path, duplicate_groups, qualifying_frame_count)
+            total_varying_frames += varying_frame_count
+            total_varying_duplicate_frames += varying_duplicate_frame_count
+            print_report(
+                pcap_path,
+                duplicate_groups,
+                varying_duplicate_groups,
+                qualifying_frame_count,
+                varying_frame_count,
+            )
             if args.csv:
                 csv_files.append((pcap_path, duplicate_groups))
         except (RuntimeError, ValueError) as error:
@@ -177,6 +270,11 @@ def main():
             if total_qualifying_frames
             else 0.0
         )
+        overall_varying_duplicate_rate = (
+            total_varying_duplicate_frames / total_varying_frames * 100
+            if total_varying_frames
+            else 0.0
+        )
         print("\nOverall summary")
         print("---------------")
         print(f"  PCAP files analyzed: {len(pcaps)}")
@@ -184,6 +282,14 @@ def main():
         print(
             f"  Frames with duplicate payloads: {total_duplicate_frames} "
             f"({overall_duplicate_rate:.2f}%)"
+        )
+        print(
+            f"  Varying-byte frames: {total_varying_frames}"
+        )
+        print(
+            f"  Frames with duplicate varying payloads: "
+            f"{total_varying_duplicate_frames} "
+            f"({overall_varying_duplicate_rate:.2f}% of varying-byte frames)"
         )
 
     if args.csv:
