@@ -4,30 +4,31 @@ from ns import ns
 import argparse
 
 import sys
-print(sys.argv, "\n\n")
+# print(sys.argv, "\n\n")
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--digitalTwinArgs", type=str, default="Hello. Am I in the Digital Twin?")
-parser.add_argument("--microGridArgs", type=str, default="Hello. Am I in the Micro Grid?")
-parser.add_argument("--digiFilePath", type=str, default="DoEProj/appFileExecutionTestLogs/digiLogTest.txt")
-parser.add_argument("--physFilePath", type=str, default="DoEProj/appFileExecutionTestLogs/physLogTest.txt")
+parser.add_argument("--testArgs", type=str, default=None)
+parser.add_argument("--microGridArgs", type=str, default=None)
+parser.add_argument("--FilePath", type=str, default="DoEProj/appFileExecutionTestLogs/LogTest.txt")
 parser.add_argument("--ErrorRate", type=float, default=0.0)
 
 args = parser.parse_args()
 
-#is it because phys port is sending to digi twin?
-# ------------------------------------------------
-# 1. Create two nodes
-# ------------------------------------------------
-def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Digital Twin?", microGridArgs="Hello. Am I in the Micro Grid?", digiFilePath="DoEProj/appFileExecutionTestLogs/digiLogTest.txt", physFilePath="DoEProj/appFileExecutionTestLogs/physLogTest.txt"):
+
+def runTest(RunError,args):
+
+
+    # ------------------------------------------------
+    # 1. Create two nodes
+    # ------------------------------------------------
     nodes = ns.NodeContainer()
     nodes.Create(4)
 
-    digitalTwinArgs = args.digitalTwinArgs
-    microGridArgs = args.microGridArgs
-    digiFilePath = args.digiFilePath
-    physFilePath = args.physFilePath
+    testArgs = args.testArgs
+    FilePath = args.FilePath
+    ErrorRate = args.ErrorRate
+
     #this segment below is for making the graph
 
     # ------------------------------------------------
@@ -137,7 +138,7 @@ def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Di
 
 
     #LoggingPacketSink
-    if(digitalTwinArgs != None):
+    if(testArgs != None):
         digi_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
         digi_helper.SetAttribute(
                 "Protocol",
@@ -150,7 +151,7 @@ def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Di
             )
         digi_helper.SetAttribute(
             "FilePath",
-            ns.StringValue(digiFilePath)
+            ns.StringValue(FilePath)
         )
     else:
         digi_address = ns.InetSocketAddress( 
@@ -187,7 +188,7 @@ def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Di
     # ).ConvertTo()
 
     #LoggingPacketSink
-    if(microGridArgs != None):
+    if(testArgs!= None):
         phys_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
         phys_helper.SetAttribute(
                 "Protocol",
@@ -201,7 +202,7 @@ def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Di
             )
         phys_helper.SetAttribute(
                 "FilePath",
-                ns.StringValue(physFilePath)
+                ns.StringValue(FilePath)
             )
     else:
         phys_address = ns.InetSocketAddress( 
@@ -265,7 +266,7 @@ def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Di
     # 6. TCP sender
     # ------------------------------------------------
 
-    if(microGridArgs != None):
+    if(testArgs!= None):
         sender_2_Phys_con_remote_address = ns.InetSocketAddress(
             interfacesSou2Con.GetAddress(1), #remembber, these interfaces have two nodes, so [0,1]
             physTwinPort
@@ -275,7 +276,7 @@ def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Di
         # Send 100 KB total
         senderPhys.SetAttribute(
             "Message",
-            ns.StringValue(microGridArgs)
+            ns.StringValue(testArgs)
         )
 
         senderPhys_app = senderPhys.Install(nodes.Get(0))
@@ -291,13 +292,13 @@ def runTest(RunError,args, ErrorRate=0.2, digitalTwinArgs="Hello. Am I in the Di
     ).ConvertTo()
 
 
-    if(digitalTwinArgs != None):
+    if(testArgs != None):
         senderDigi = ns.StringSenderHelper(sender_2_Digi_con_address)
 
         # Send 100 KB total
         senderDigi.SetAttribute(
             "Message",
-            ns.StringValue(digitalTwinArgs)
+            ns.StringValue(testArgs)
         )
 
         senderDigi_app = senderDigi.Install(nodes.Get(0))
@@ -408,4 +409,4 @@ runTest(RunError=False, args=args) #this is were daniel's inputs go
 # runTest(RunError=True)
 
 
-# CPPYY_UNCAUGHT_QUIET=1 NS_LOG="LoggingPacketSink=level_all|prefix_time|prefix_node|prefix_func|prefix_level" ./ns3 run DoEProj/NovemberDemo.py -- --digitalTwinArgs="Voltage = 300MW. Current = 200MA. Phase = 500MA" --microGridArgs="Voltage = 50MW. Current = 540MA. Phase = 120MA" --digiFilePath=DoEProj/appFileExecutionTestLogs/digiLogTest.txt --physFilePath=DoEProj/appFileExecutionTestLogs/physLogTest.txt
+# CPPYY_UNCAUGHT_QUIET=1 NS_LOG="LoggingPacketSink=level_all|prefix_time|prefix_node|prefix_func|prefix_level" ./ns3 run DoEProj/NovemberDemo.py -- --testArgs="Voltage = 50MW. Current = 540MA. Phase = 120MA" --FilePath=DoEProj/appFileExecutionTestLogs/LogTest.txt 

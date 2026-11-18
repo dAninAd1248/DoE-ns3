@@ -3,7 +3,9 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 from uuid import uuid4
-
+import subprocess
+import os
+from pathlib import Path
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, Field
 
@@ -144,7 +146,9 @@ def create_test(request: TestCreate):
         "name": test["name"],
         "status": test["status"],
         "created_at": test["created_at"],
+        "result_File_Destination" : ""
     }
+
 
 
 # ---------------------------------------------------------------------
@@ -205,6 +209,9 @@ def start_test(test_id: str):
 
     # Dummy FIFO scheduler: start immediately if resource is available.
     resource = resources["physical-testbed-001"]
+    fileName = f"DoEProj/appFileExecutionTestLogs/{test["id"]}APITest.txt"
+    test["result_File_Destination"] = fileName
+ 
 
     if (
         resource["status"] == "AVAILABLE"
@@ -217,6 +224,47 @@ def start_test(test_id: str):
         worker["active_test"] = test_id
 
         test["status"] = TestStatus.RUNNING
+           #Ill fix the cppyy uncaught thing later on
+        message = ""
+        for key,value in test.items():
+            message += f"{key}: {value}\n"
+        
+        env = os.environ.copy()
+    
+        env["CPPYY_UNCAUGHT_QUIET"] = "1"
+        env["NS_LOG"] = (
+            "LoggingPacketSink="
+            "level_all|prefix_time|prefix_node|prefix_func|prefix_level"
+        )
+
+        repo_root = Path(__file__).resolve().parents[2]
+        try:
+            process = subprocess.Popen(
+                [
+                    "./ns3",
+                    "run",
+                    "DoEProj/NovemberDemo.py",
+                    "--",
+                    f"--testArgs={message}",
+                    f"--FilePath={fileName}",
+                ],
+                cwd=repo_root,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True
+            )   
+            print("Started ns-3 process with PID:", process.pid)
+        except subprocess.CalledProcessError as e:
+            print("RETURN CODE:", e.returncode)
+            print("STDOUT:", e.stdout)
+            print("STDERR:", e.stderr)
+            return {
+                "id": test_id,
+                "status": TestStatus.FAILED,
+                "timestamp": now(),
+            }
+        
         test["started_at"] = now()
         test["resource_id"] = resource["id"]
 
@@ -295,8 +343,31 @@ def cancel_test(test_id: str):
 
 @app.get("/api/v1/tests/{test_id}/logs")
 def get_test_logs(test_id: str):
-
+    repo_root = Path(__file__).resolve().parents[2]
     test = get_test(test_id)
+    file_path = Path(test["result_File_Destination"])
+    if not file_path.is_absolute():
+        file_path = repo_root / file_path
+
+
+    print(file_path, flush=True)
+
+    if file_path.exists():
+        test["status"] = TestStatus.COMPLETED
+        log = ""
+        with open(file_path, "r") as file:
+            for line in file:
+                log += line.strip()
+        test["logs"].append({
+                    "timestamp": now(),
+                    "retreived message": log,
+                })
+
+    else:
+        print("File does not exist")
+        return {"Message":"Results not ready yet",
+                "Job status": test["status"]}
+
 
     return {
         "test_id": test_id,
