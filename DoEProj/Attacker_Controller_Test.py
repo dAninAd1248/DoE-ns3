@@ -5,7 +5,7 @@ from ns import ns
 ns.RngSeedManager.SetSeed(42)
 ns.RngSeedManager.SetRun(1)
 
-def runTest(RunError, ErrorRate=0.2):
+def runTest(RunError, ErrorRate=0.2, Attack=True):
     # ------------------------------------------------
     # 1. Create nodes: Source -> MITM 1 / MITM 2 -> Receiver
     # ------------------------------------------------
@@ -147,24 +147,31 @@ def runTest(RunError, ErrorRate=0.2):
         interfacesMitm2ToReceiver.GetAddress(1), victim_port
     ).ConvertTo()
 
-    mitm1_helper = ns.replayAttackHelper(
-        "ns3::TcpSocketFactory", mitm_local_address, receiver_target_address1
-    )
+    if Attack:
+        mitm1_helper = ns.replayAttackHelper(
+            "ns3::TcpSocketFactory", mitm_local_address, receiver_target_address1
+        )
+        mitm1_helper.SetAttribute("numPacketResent", ns.UintegerValue(2))
 
-    mitm1_helper.SetAttribute("numPacketResent", ns.UintegerValue(2))
+        mitm2_helper = ns.ApplicationHelper("ns3::MitmByteFillApplication")
+        mitm2_helper.SetAttribute("Local", ns.AddressValue(mitm_local_address))
+        mitm2_helper.SetAttribute("Remote", ns.AddressValue(receiver_target_address2))
+    else:
+        mitm1_helper = ns.ApplicationHelper("ns3::MitmTcpRelayApplication")
+        mitm1_helper.SetAttribute("Local", ns.AddressValue(mitm_local_address))
+        mitm1_helper.SetAttribute("Remote", ns.AddressValue(receiver_target_address1))
 
-    mitm1_app = mitm1_helper.Install(mitm1) 
+        mitm2_helper = ns.ApplicationHelper("ns3::MitmTcpRelayApplication")
+        mitm2_helper.SetAttribute("Local", ns.AddressValue(mitm_local_address))
+        mitm2_helper.SetAttribute("Remote", ns.AddressValue(receiver_target_address2))
+
+    mitm1_app = mitm1_helper.Install(mitm1)
     mitm1_app.Start(ns.Seconds(1.0))
     mitm1_app.Stop(ns.Seconds(38.0))
 
-
-
-    mitm2_helper = ns.ApplicationHelper("ns3::MitmByteFillApplication")
-    mitm2_helper.SetAttribute("Local", ns.AddressValue(mitm_local_address))
-    mitm2_helper.SetAttribute("Remote", ns.AddressValue(receiver_target_address2))
     mitm2_app = mitm2_helper.Install(mitm2)
     mitm2_app.Start(ns.Seconds(1.0))
-    mitm2_app.Stop(ns.Seconds(38.0)) 
+    mitm2_app.Stop(ns.Seconds(38.0))
 
 
 
@@ -367,7 +374,7 @@ def runTest(RunError, ErrorRate=0.2):
 
 
 #mitm 1 has replay
-runTest(RunError=False)
+runTest(RunError=False, Attack=True)
 
 # runTest(RunError=True, ErrorRate=0.01)
 
