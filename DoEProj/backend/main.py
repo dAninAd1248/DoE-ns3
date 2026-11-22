@@ -211,7 +211,7 @@ def start_test(test_id: str):
     resource = resources["physical-testbed-001"]
     fileName = f"DoEProj/appFileExecutionTestLogs/{test["id"]}APITest.txt"
     test["result_File_Destination"] = fileName
- 
+    # subProcessFilePath = f"DoEProj/SubProcessLogs/{test["id"]}ProcessLogs.txt"
 
     if (
         resource["status"] == "AVAILABLE"
@@ -228,7 +228,7 @@ def start_test(test_id: str):
         message = ""
         for key,value in test.items():
             message += f"{key}: {value}\n"
-        
+
         env = os.environ.copy()
     
         env["CPPYY_UNCAUGHT_QUIET"] = "1"
@@ -236,9 +236,17 @@ def start_test(test_id: str):
             "LoggingPacketSink="
             "level_all|prefix_time|prefix_node|prefix_func|prefix_level"
         )
-
         repo_root = Path(__file__).resolve().parents[2]
+        subProcessFilePath = (
+            repo_root
+            / "DoEProj"
+            / "SubProcessLogs"
+            / f"{test['id']}ProcessLogs.txt"
+        )
         try:
+            log_file = open(subProcessFilePath, "w")
+
+
             process = subprocess.Popen(
                 [
                     "./ns3",
@@ -250,19 +258,32 @@ def start_test(test_id: str):
                 ],
                 cwd=repo_root,
                 env=env,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stdout=log_file,
+                text=True,
+                stderr=subprocess.STDOUT,
                 start_new_session=True
             )   
-            print("Started ns-3 process with PID:", process.pid)
-        except subprocess.CalledProcessError as e:
-            print("RETURN CODE:", e.returncode)
-            print("STDOUT:", e.stdout)
-            print("STDERR:", e.stderr)
+            log_file.close()
+            print(f"Started job: {test_id} process with PID: {process.pid}")
+        except Exception as e:
+            print(
+                "Failed to launch ns-3:",
+                repr(e),
+                flush=True
+            )
+
+            test["status"] = TestStatus.FAILED
+
+            resource["status"] = "AVAILABLE"
+            resource["allocated_to"] = None
+
+            worker["status"] = "IDLE"
+            worker["active_test"] = None
+
             return {
                 "id": test_id,
-                "status": TestStatus.FAILED,
-                "timestamp": now(),
+                "status": test["status"],
+                "error": str(e),
             }
         
         test["started_at"] = now()
@@ -280,11 +301,17 @@ def start_test(test_id: str):
             "message": "Test started (simulated).",
         })
 
-    return {
-        "id": test_id,
-        "status": test["status"],
-        "position_in_queue": get_queue_position(test_id),
-    }
+        return {
+            "id": test_id,
+            "status": test["status"],
+            "position_in_queue": get_queue_position(test_id),
+        }
+    else:
+        print("Resources not available", flush=True)
+        raise HTTPException(
+            status_code=409,
+            detail="Resources not available",
+        )
 
 
 # ---------------------------------------------------------------------
