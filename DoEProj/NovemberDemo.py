@@ -189,7 +189,7 @@ def runTest(RunError,args):
 
     #LoggingPacketSink
     if(testArgs!= None):
-        phys_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
+        phys_helper = ns.ApplicationHelper("ns3::APILoggingPacketSink")
         phys_helper.SetAttribute(
                 "Protocol",
                 ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),

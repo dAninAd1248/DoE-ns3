@@ -54,6 +54,7 @@ LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
     }
     std::string text(bytes.begin(), bytes.end());
     // NS_LOG_INFO("PacketSink payload (" << bytes.size() << " bytes): " << payload.str());
+    
     NS_LOG_INFO(
     "PacketSink payload (" 
     << bytes.size() 

@@ -122,8 +122,14 @@ def runTest(RunError, ErrorRate=0.2, Attack=True):
         "Local",
         ns.AddressValue(
             ns.InetSocketAddress(ns.Ipv4Address.GetAny(), victim_port).ConvertTo()
-    ),
-)
+    )
+    )
+    
+    sink_helper.SetAttribute(
+                "FilePath",
+                ns.StringValue("DoEProj/wcnps/Logs/log.txt")
+            ),
+
 
 
     receiver_app = sink_helper.Install(receiver)
