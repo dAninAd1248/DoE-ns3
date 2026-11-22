@@ -374,7 +374,7 @@ def runTest(RunError, ErrorRate=0.2, Attack=True):
 
 
 #mitm 1 has replay
-runTest(RunError=False, Attack=True)
+# runTest(RunError=False, Attack=True)
 
 # runTest(RunError=True, ErrorRate=0.01)
 
