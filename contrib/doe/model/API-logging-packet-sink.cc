@@ -14,33 +14,33 @@ namespace ns3
 {
 
 NS_LOG_COMPONENT_DEFINE("APILoggingPacketSink");
-NS_OBJECT_ENSURE_REGISTERED(LoggingPacketSink);
+NS_OBJECT_ENSURE_REGISTERED(APILoggingPacketSink);
 
 TypeId
-LoggingPacketSink::GetTypeId()
+APILoggingPacketSink::GetTypeId()
 {
     static TypeId tid =
-        TypeId("ns3::LoggingPacketSink")
+        TypeId("ns3::APILoggingPacketSink")
             .SetParent<PacketSink>()
             .SetGroupName("Applications")
-            .AddConstructor<LoggingPacketSink>()
+            .AddConstructor<APILoggingPacketSink>()
             .AddAttribute("FilePath", "Name of path used to store the info received",
             StringValue(""),
-            MakeStringAccessor(&LoggingPacketSink::m_filePath),
+            MakeStringAccessor(&APILoggingPacketSink::m_filePath),
             MakeStringChecker());
     return tid;
 }
 
-LoggingPacketSink::LoggingPacketSink()
+APILoggingPacketSink::APILoggingPacketSink()
 {
     m_rxTrace.ConnectWithoutContext(
-        MakeCallback(&LoggingPacketSink::LogPayload, this));
+        MakeCallback(&APILoggingPacketSink::LogPayload, this));
 }
 
-LoggingPacketSink::~LoggingPacketSink() = default;
+APILoggingPacketSink::~APILoggingPacketSink() = default;
 
 void
-LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
+APILoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
 {
     (void)from;
     std::vector<uint8_t> bytes(packet->GetSize());

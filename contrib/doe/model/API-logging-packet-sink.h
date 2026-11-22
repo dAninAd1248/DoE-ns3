@@ -9,13 +9,13 @@ namespace ns3
 class Packet;
 class Address;
 
-class LoggingPacketSink : public PacketSink
+class APILoggingPacketSink : public PacketSink
 {
   public:
     static TypeId GetTypeId();
 
-    LoggingPacketSink();
-    ~LoggingPacketSink() override;
+    APILoggingPacketSink();
+    ~APILoggingPacketSink() override;
 
   private:
     void LogPayload(Ptr<const Packet> packet, const Address& from);

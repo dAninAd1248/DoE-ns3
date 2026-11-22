@@ -5,7 +5,7 @@ from ns import ns
 ns.RngSeedManager.SetSeed(42)
 ns.RngSeedManager.SetRun(1)
 
-def runTest(RunError, ErrorRate=0.2, Attack=True):
+def runTest(RunError,FilePath, ErrorRate=0.2, Attack=True):
     # ------------------------------------------------
     # 1. Create nodes: Source -> MITM 1 / MITM 2 -> Receiver
     # ------------------------------------------------
@@ -127,7 +127,7 @@ def runTest(RunError, ErrorRate=0.2, Attack=True):
     
     sink_helper.SetAttribute(
                 "FilePath",
-                ns.StringValue("DoEProj/wcnps/Logs/log.txt")
+                ns.StringValue(FilePath)
             ),
 
 
@@ -380,7 +380,10 @@ def runTest(RunError, ErrorRate=0.2, Attack=True):
 
 
 #mitm 1 has replay
-runTest(RunError=False, Attack=True)
+runTest(RunError=False, FilePath="DoEProj/wcnps/Logs/Latencylog1.txt", Attack=True)
+runTest(RunError=False, FilePath="DoEProj/wcnps/Logs/Latencylog2.txt", Attack=True)
+runTest(RunError=False, FilePath="DoEProj/wcnps/Logs/Latencylog3.txt", Attack=True)
+
 
 # runTest(RunError=True, ErrorRate=0.01)
 

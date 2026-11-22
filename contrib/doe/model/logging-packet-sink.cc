@@ -2,7 +2,8 @@
 
 #include "ns3/log.h"
 #include "ns3/packet.h"
-
+#include "ns3/simulator.h"
+#include "ns3/seq-ts-size-header.h"
 #include <iomanip>
 #include <sstream>
 #include <iostream>
@@ -43,8 +44,32 @@ void
 LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
 {
     (void)from;
-    std::vector<uint8_t> bytes(packet->GetSize());
-    packet->CopyData(bytes.data(), bytes.size());
+    SeqTsSizeHeader header;
+    Ptr<Packet> packetCopy = packet->Copy();
+    packetCopy->RemoveHeader(header);
+    Time sentTime = header.GetTs();
+    uint32_t sequence = header.GetSeq();
+    uint64_t originalSize = header.GetSize();
+
+    Time receivedTime = Simulator::Now();
+
+    Time delay = receivedTime - sentTime;
+
+    NS_LOG_INFO(
+        "Sent: " << sentTime.GetSeconds() << " s"
+        << " Received: " << receivedTime.GetSeconds() << " s"
+        << " Delay: " << delay.GetMilliSeconds() << " ms"
+    );
+
+
+    std::ofstream latencyFile("latency-log.txt", std::ios::app);
+
+
+
+    std::vector<uint8_t> bytes(packetCopy->GetSize());
+
+
+    packetCopy->CopyData(bytes.data(), bytes.size());
 
     std::ostringstream payload;
     payload << std::hex << std::setfill('0');
@@ -52,21 +77,27 @@ LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
     {
         payload << std::setw(2) << static_cast<unsigned>(byte) << ' ';
     }
-    std::string text(bytes.begin(), bytes.end());
+    // std::string text(bytes.begin(), bytes.end());
     // NS_LOG_INFO("PacketSink payload (" << bytes.size() << " bytes): " << payload.str());
     
     NS_LOG_INFO(
     "PacketSink payload (" 
     << bytes.size() 
     << " bytes): " 
-    // << payload.str()
-    <<". Recovered text: "
-    << text
+    << payload.str()
     );
+
+
 
     NS_LOG_INFO("Opening file: " << m_filePath);
     std::ofstream file(m_filePath);
-    file << text;
+    file
+        << "Sent: " << sentTime.GetSeconds() << " s"
+        << " Received: " << receivedTime.GetSeconds() << " s"
+        << " Delay: " << delay.GetMilliSeconds() << " ms"
+        << '\n';
+
+    file.close();
     file.close();
 }
 
