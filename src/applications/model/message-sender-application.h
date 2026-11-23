@@ -9,7 +9,7 @@
 
 #include <cstddef>
 #include <string>
-
+#include <vector>
 namespace ns3
 {
 
@@ -34,13 +34,16 @@ private:
     void HandleSend(Ptr<Socket> socket, uint32_t txSpace);
 
     void SendRemainingData();
+    void PrepareMessage();
 
     Ptr<Socket> m_socket;
 
     Address m_peer;
-
+    uint32_t m_seq{0};
     std::string m_message;
 
+
+    std::vector<uint8_t> m_frameBytes;
     // Number of application bytes already handed to TCP
     std::size_t m_offset{0};
 

@@ -2,7 +2,7 @@
 #define LOGGING_PACKET_SINK_H
 
 #include "ns3/packet-sink.h"
-
+#include "ns3/seq-ts-size-header.h"
 namespace ns3
 {
 
@@ -19,7 +19,9 @@ class LoggingPacketSink : public PacketSink
 
   private:
     void LogPayload(Ptr<const Packet> packet, const Address& from);
+    void LogPayloadWithHeader(Ptr<const Packet> packet,const Address& from,const Address& local, const SeqTsSizeHeader& header);
     std::string m_filePath;
+    bool m_flag;
 };
 
 } // namespace ns3

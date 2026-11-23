@@ -34,8 +34,13 @@ LoggingPacketSink::GetTypeId()
 
 LoggingPacketSink::LoggingPacketSink()
 {
-    m_rxTrace.ConnectWithoutContext(
-        MakeCallback(&LoggingPacketSink::LogPayload, this));
+    TraceConnectWithoutContext(
+            "RxWithSeqTsSize",
+            MakeCallback(
+                &LoggingPacketSink::LogPayloadWithHeader,
+                this
+            )
+        );
 }
 
 LoggingPacketSink::~LoggingPacketSink() = default;
@@ -48,18 +53,18 @@ LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
     Ptr<Packet> packetCopy = packet->Copy();
     packetCopy->RemoveHeader(header);
     Time sentTime = header.GetTs();
-    uint32_t sequence = header.GetSeq();
-    uint64_t originalSize = header.GetSize();
+    // uint32_t sequence = header.GetSeq();
+    // uint64_t originalSize = header.GetSize();
 
     Time receivedTime = Simulator::Now();
 
     Time delay = receivedTime - sentTime;
 
-    NS_LOG_INFO(
-        "Sent: " << sentTime.GetSeconds() << " s"
-        << " Received: " << receivedTime.GetSeconds() << " s"
-        << " Delay: " << delay.GetMilliSeconds() << " ms"
-    );
+    // NS_LOG_INFO(
+    //     "Sent: " << sentTime.GetSeconds() << " s"
+    //     << " Received: " << receivedTime.GetSeconds() << " s"
+    //     << " Delay: " << delay.GetMilliSeconds() << " ms"
+    // );
 
 
     std::ofstream latencyFile("latency-log.txt", std::ios::app);
@@ -80,25 +85,56 @@ LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
     // std::string text(bytes.begin(), bytes.end());
     // NS_LOG_INFO("PacketSink payload (" << bytes.size() << " bytes): " << payload.str());
     
+    // NS_LOG_INFO(
+    // "PacketSink payload (" 
+    // << bytes.size() 
+    // << " bytes): " 
+    // << payload.str()
+    // );
+
+
+
+    // NS_LOG_INFO("Opening file: " << m_filePath);
+    if(m_flag){
+        std::ofstream file(m_filePath);
+        file
+            << "Sent: " << sentTime.GetSeconds() << " s"
+            << " Received: " << receivedTime.GetSeconds() << " s"
+            << " Delay: " << delay.GetMilliSeconds() << " ms"
+            << '\n';
+
+        file.close();
+        m_flag = false;}
+    }
+
+
+void
+LoggingPacketSink::LogPayloadWithHeader(
+    Ptr<const Packet> packet,
+    const Address& from,
+    const Address& local,
+    const SeqTsSizeHeader& header)
+{
+    Time sentTime = header.GetTs();
+    Time receivedTime = Simulator::Now();
+    Time delay = receivedTime - sentTime;
+
+    std::vector<uint8_t> bytes(packet->GetSize());
+
+    if (!bytes.empty())
+    {
+        packet->CopyData(bytes.data(), bytes.size());
+    }
+
+    std::string text(bytes.begin(), bytes.end());
+
     NS_LOG_INFO(
-    "PacketSink payload (" 
-    << bytes.size() 
-    << " bytes): " 
-    << payload.str()
+        "Seq: " << header.GetSeq()
+        << " | Sent: " << sentTime.GetSeconds() << " s"
+        << " | Received: " << receivedTime.GetSeconds() << " s"
+        << " | Age: " << delay.GetMilliSeconds() << " ms"
+        << " | Message: " << text
     );
-
-
-
-    NS_LOG_INFO("Opening file: " << m_filePath);
-    std::ofstream file(m_filePath);
-    file
-        << "Sent: " << sentTime.GetSeconds() << " s"
-        << " Received: " << receivedTime.GetSeconds() << " s"
-        << " Delay: " << delay.GetMilliSeconds() << " ms"
-        << '\n';
-
-    file.close();
-    file.close();
 }
 
 } // namespace ns3

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include "ns3/seq-ts-size-header.h"
 
 namespace ns3
 {
@@ -144,44 +145,34 @@ StringSenderApplication::SendRemainingData()
         return;
     }
 
-    /*
-     * Continue until:
-     *
-     *   1. all application bytes have been accepted by TCP, or
-     *   2. the TCP transmit buffer becomes full.
-     */
-    while (m_offset < m_message.size())
+    while (m_offset < m_frameBytes.size())
     {
         uint32_t available = m_socket->GetTxAvailable();
 
         if (available == 0)
         {
             NS_LOG_DEBUG(
-                "TCP transmit buffer is full. Waiting for SendCallback.");
+                "TCP transmit buffer is full. Waiting for SendCallback."
+            );
 
             return;
         }
 
         std::size_t remaining =
-            m_message.size() - m_offset;
+            m_frameBytes.size() - m_offset;
 
-        /*
-         * Never try to give TCP more than it can currently accept.
-         */
         uint32_t toSend =
             static_cast<uint32_t>(
                 std::min<std::size_t>(
                     remaining,
-                    available));
+                    available
+                )
+            );
 
-        const uint8_t* data =
-            reinterpret_cast<const uint8_t*>(
-                m_message.data() + m_offset);
-
-        Ptr<Packet> packet =
-            Create<Packet>(
-                data,
-                toSend);
+        Ptr<Packet> packet = Create<Packet>(
+            m_frameBytes.data() + m_offset,
+            toSend
+        );
 
         int bytesAccepted =
             m_socket->Send(packet);
@@ -194,34 +185,30 @@ StringSenderApplication::SendRemainingData()
             NS_LOG_INFO(
                 "TCP accepted "
                 << bytesAccepted
-                << " bytes. Total = "
+                << " bytes. Total framed bytes = "
                 << m_offset
                 << " / "
-                << m_message.size());
+                << m_frameBytes.size()
+            );
         }
         else
         {
-            /*
-             * TCP cannot currently accept additional bytes.
-             * HandleSend() will be called later when space becomes
-             * available.
-             */
             NS_LOG_DEBUG(
-                "TCP could not accept more data yet.");
+                "TCP could not accept more data yet."
+            );
 
             return;
         }
     }
 
-    /*
-     * Every byte of the string has now been handed to TCP.
-     *
-     * This does NOT necessarily mean that the receiver has already
-     * received all the bytes.
-     */
     NS_LOG_INFO(
-        "Entire message handed to TCP. Total application bytes = "
-        << m_offset);
+        "Entire framed message handed to TCP. "
+        << "Payload = "
+        << m_message.size()
+        << " bytes, frame = "
+        << m_frameBytes.size()
+        << " bytes"
+    );
 }
 
 void
@@ -239,6 +226,55 @@ StringSenderApplication::HandleSend(
         << txSpace);
 
     SendRemainingData();
+}
+
+
+void
+StringSenderApplication::PrepareMessage()
+{
+    NS_LOG_FUNCTION(this);
+
+    // Create packet containing only the original string.
+    Ptr<Packet> packet = Create<Packet>(
+        reinterpret_cast<const uint8_t*>(m_message.data()),
+        static_cast<uint32_t>(m_message.size())
+    );
+
+    // Create ONE header for this entire application message.
+    SeqTsSizeHeader header;
+
+    header.SetSeq(m_seq++);
+
+    // Total frame size:
+    // [header size] + [message size]
+    header.SetSize(
+        header.GetSerializedSize() +
+        packet->GetSize()
+    );
+
+    // Packet is now:
+    //
+    // [ SeqTsSizeHeader ][ original string ]
+    packet->AddHeader(header);
+
+    // Save the complete framed message as raw bytes.
+    m_frameBytes.resize(packet->GetSize());
+
+    packet->CopyData(
+        m_frameBytes.data(),
+        static_cast<uint32_t>(m_frameBytes.size())
+    );
+
+    // Start transmitting from byte 0.
+    m_offset = 0;
+
+    NS_LOG_INFO(
+        "Prepared message frame. Payload = "
+        << m_message.size()
+        << " bytes, total frame = "
+        << m_frameBytes.size()
+        << " bytes"
+    );
 }
 
 void
