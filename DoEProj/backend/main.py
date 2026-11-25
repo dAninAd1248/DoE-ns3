@@ -9,7 +9,6 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, Field
 
-
 app = FastAPI(
     title="Microgrid Testbed Management API",
     description="Prototype API for managing network emulation tests.",
@@ -34,10 +33,17 @@ class TestStatus(str, Enum):
 
 
 class NetworkConfiguration(BaseModel):
+    # latency_ms: float = Field(default=50, ge=0)
+    # jitter_ms: float = Field(default=5, ge=0)
+    # packet_loss_percent: float = Field(default=1, ge=0, le=100)
+    # bandwidth_mbps: float = Field(default=100, gt=0)
     latency_ms: float = Field(default=50, ge=0)
-    jitter_ms: float = Field(default=5, ge=0)
-    packet_loss_percent: float = Field(default=1, ge=0, le=100)
-    bandwidth_mbps: float = Field(default=100, gt=0)
+    Delay_ms: int = Field(default=50, ge=0)
+    jitter_ms: int = Field(default=5, ge=0)
+    dataRate_Mbps: int = Field(default=5, ge=0)
+    packet_loss_percent: float = Field(default=0.05, ge=0, le=100)
+    bandwidth_mbps: int = Field(default=100, gt=0)
+
 
 
 class TestConfiguration(BaseModel):
@@ -225,9 +231,44 @@ def start_test(test_id: str):
 
         test["status"] = TestStatus.RUNNING
            #Ill fix the cppyy uncaught thing later on
-        message = ""
-        for key,value in test.items():
-            message += f"{key}: {value}\n"
+        # message = ""
+        # for key,value in test.items():
+        #     message += f"{key}: {value}\n"
+
+        network = test["configuration"]["network"]
+        applications = test["configuration"]["applications"]
+    # Delay_ms: int = Field(default=50, ge=0)
+    # jitter_ms: int = Field(default=5, ge=0)
+    # dataRate_Mbps: int = Field(default=5, ge=0)
+    # packet_loss_percent: float = Field(default=0.05, ge=0, le=100)
+    # bandwidth_mbps: int = Field(default=100, gt=0)
+        message = f"""
+        ==================================================
+                    DoE TESTBED REPORT
+        ==================================================
+
+        TEST INFORMATION
+        --------------------------------------------------
+        Test ID      : {test["id"]}
+        Test Name    : {test["name"]}
+        Description  : {test["description"]}
+        Status       : {test["status"].value}
+        Created At   : {test["created_at"]}
+
+        NETWORK CONFIGURATION
+        --------------------------------------------------
+        Latency      : {network["latency_ms"]} ms
+        Delay        : {network["Delay_ms"]} ms
+        Data Rate    : {network["dataRate_Mbps"]} Mbps
+        Jitter       : {network["jitter_ms"]} ms
+        Packet Loss  : {network["packet_loss_percent"]} %
+        Bandwidth    : {network["bandwidth_mbps"]} Mbps
+        Duration     : {test["configuration"]["duration_seconds"]} s
+
+        APPLICATION CONFIGURATION
+        --------------------------------------------------
+        Cyber Attack : {applications.get("cyber_attack", "None")}
+        """
 
         env = os.environ.copy()
     
@@ -255,6 +296,12 @@ def start_test(test_id: str):
                     "--",
                     f"--testArgs={message}",
                     f"--FilePath={fileName}",
+                    f"--Latency={network["latency_ms"]}",
+                    f"--Jitter={network["jitter_ms"]}",
+                    f"--PacketLoss={network["packet_loss_percent"]}",
+                    f"--Bandwidth={network["bandwidth_mbps"]}",
+                    f"--DataRate={network["dataRate_Mbps"]}",
+                    f"--Delay={network["Delay_ms"]}"
                 ],
                 cwd=repo_root,
                 env=env,
@@ -370,30 +417,33 @@ def cancel_test(test_id: str):
 
 @app.get("/api/v1/tests/{test_id}/logs")
 def get_test_logs(test_id: str):
-    repo_root = Path(__file__).resolve().parents[2]
+
     test = get_test(test_id)
-    file_path = Path(test["result_File_Destination"])
-    if not file_path.is_absolute():
-        file_path = repo_root / file_path
+    if(test["status"] != TestStatus.COMPLETED):
+        repo_root = Path(__file__).resolve().parents[2]
+        file_path = Path(test["result_File_Destination"])
+        if not file_path.is_absolute():
+            file_path = repo_root / file_path
 
 
-    print(file_path, flush=True)
+        print(file_path, flush=True)
 
-    if file_path.exists():
-        test["status"] = TestStatus.COMPLETED
-        log = ""
-        with open(file_path, "r") as file:
-            for line in file:
-                log += line.strip()
-        test["logs"].append({
-                    "timestamp": now(),
-                    "retreived message": log,
-                })
+        if file_path.exists():
+            # print(f"\nFile path: {file_path}\n")
+            test["status"] = TestStatus.COMPLETED
+            log = ""
+            with open(file_path, "r") as file:
+                log = file.read()
+                
+            test["logs"].append({
+                        "timestamp": now(),
+                        "message": log,
+                    })
 
-    else:
-        print("File does not exist")
-        return {"Message":"Results not ready yet",
-                "Job status": test["status"]}
+        else:
+            print("File does not exist")
+            return {"Message":"Results not ready yet",
+                    "Job status": test["status"]}
 
 
     return {

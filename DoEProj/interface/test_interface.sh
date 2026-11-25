@@ -147,11 +147,34 @@ select_test_for_logs() {
     LAST_TEST_ID="$selection"
 }
 
+# show_last_test_logs() {
+#     local logs_response
+#     local logs
+
+#     select_test_for_logs || return
+#     logs_response=$(api_get_test_logs "$LAST_TEST_ID") || {
+#         whiptail --title "API Error" --msgbox \
+#             "The backend logs could not be retrieved." 8 78
+#         return
+#     }
+
+#     logs=$(printf '%s' "$logs_response" | jq -r '
+#         if (.logs | length) == 0 then
+#             "No logs available."
+#         else
+#             .logs[] | "\(.timestamp): \(.message)"
+#         end')
+#     whiptail --title "Test Logs - $LAST_TEST_ID" --msgbox "$logs" 15 100
+# }
+
+
 show_last_test_logs() {
     local logs_response
     local logs
+    local temp_file
 
     select_test_for_logs || return
+
     logs_response=$(api_get_test_logs "$LAST_TEST_ID") || {
         whiptail --title "API Error" --msgbox \
             "The backend logs could not be retrieved." 8 78
@@ -162,10 +185,19 @@ show_last_test_logs() {
         if (.logs | length) == 0 then
             "No logs available."
         else
-            .logs[] | "\(.timestamp): \(.message)"
+            .logs[] | "\(.timestamp)\n\(.message)\n"
         end')
-    whiptail --title "Test Logs - $LAST_TEST_ID" --msgbox "$logs" 15 100
+
+    temp_file=$(mktemp) || return 1
+
+    printf '%s\n' "$logs" > "$temp_file"
+
+    whiptail --title "Test Report - $LAST_TEST_ID" \
+        --scrolltext --textbox "$temp_file" 25 100
+
+    rm -f "$temp_file"
 }
+
 
 # ==========================================
 # INITIAL USER AUTHENTICATION & GREETING

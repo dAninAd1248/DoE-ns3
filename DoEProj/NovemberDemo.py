@@ -6,18 +6,36 @@ import argparse
 import sys
 # print(sys.argv, "\n\n")
 
+# f"--testArgs={message}",
+# f"--FilePath={fileName}",
+# f"--Latency={network["latency_ms"]}",
+# f"--Jitter={network["jitter_ms"]}",
+# f"--PacketLoss={network["packet_loss_percent"]}",
+# f"--Bandwidth={network["bandwidth_mbps"]}",
+# f"--DataRate={network["dataRate_Mbps"]}",
+# f"--Delay={network["Delay_ms"]}"
+
+
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--testArgs", type=str, default=None)
 parser.add_argument("--microGridArgs", type=str, default=None)
 parser.add_argument("--FilePath", type=str, default="DoEProj/appFileExecutionTestLogs/LogTest.txt")
-parser.add_argument("--ErrorRate", type=float, default=0.0)
+parser.add_argument("--Latency", type=str)
+parser.add_argument("--Jitter", type=str)
+parser.add_argument("--PacketLoss", type=float)
+parser.add_argument("--Bandwidth", type=str)
+parser.add_argument("--DataRate", type=str)
+parser.add_argument("--Delay", type=str)
+
+
+
 
 args = parser.parse_args()
 
+ErrorRate = args.PacketLoss
 
 def runTest(RunError,args):
-
 
     # ------------------------------------------------
     # 1. Create two nodes
@@ -27,7 +45,10 @@ def runTest(RunError,args):
 
     testArgs = args.testArgs
     FilePath = args.FilePath
-    ErrorRate = args.ErrorRate
+    DataRate = args.DataRate + "Mbps"
+    delay = args.Delay + "ms"
+    
+
 
     #this segment below is for making the graph
 
@@ -39,12 +60,16 @@ def runTest(RunError,args):
 
     point_to_point.SetDeviceAttribute(
         "DataRate",
-        ns.StringValue("5Mbps")
+        # ns.StringValue("5Mbps")
+        ns.StringValue(DataRate)
+
     )
 
     point_to_point.SetChannelAttribute(
         "Delay",
-        ns.StringValue("2ms")
+        # ns.StringValue("2ms")
+        ns.StringValue(delay)
+
     )
 
     linkSource2Gateway = ns.NodeContainer()
