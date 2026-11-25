@@ -32,6 +32,7 @@
 #include <iostream>
 
 #include <unistd.h>
+#include <vector>
 namespace ns3
 {
 
@@ -122,6 +123,25 @@ MitmReplayApplication::MitmReplayApplication()
 MitmReplayApplication::~MitmReplayApplication()
 {
     NS_LOG_FUNCTION(this);
+}
+
+static Ptr<Packet>
+DeepCopyPacketBytes(const Ptr<const Packet>& packet)
+{
+    const uint32_t size = packet->GetSize();
+
+    std::vector<uint8_t> bytes(size);
+
+    if (size > 0)
+    {
+        packet->CopyData(
+            bytes.data(),
+            size);
+    }
+
+    return Create<Packet>(
+        bytes.data(),
+        size);
 }
 
 void
@@ -444,48 +464,140 @@ MitmReplayApplication::ScheduleNextTx() // this will be my main func, I'll sched
 
 void
 MitmReplayApplication::SendPacket(const Ptr<Packet>& packet)
-{
-    NS_LOG_FUNCTION(this);
-
+{  NS_LOG_FUNCTION(this << packet);
 
     if (m_totResent >= m_numResent)
     {
+        NS_LOG_INFO(
+            "Replay limit reached: "
+            << m_totResent
+            << " / "
+            << m_numResent);
+
         m_totResent = 0;
         return;
     }
 
-    m_pktSize = packet->GetSize();
-    m_socket->Send(packet);
+    /*
+     * IMPORTANT:
+     *
+     * Never give TCP the same Packet object that is being
+     * retained for future replay events.
+     *
+     * Reconstruct the packet from its serialized bytes so
+     * this transmission owns independent Buffer storage.
+     */
+    Ptr<Packet> sendPacket =
+        DeepCopyPacketBytes(packet);
+
+    m_pktSize =
+        sendPacket->GetSize();
+
+    const int sent =
+        m_socket->Send(sendPacket);
+
+    if (sent < 0)
+    {
+        NS_LOG_ERROR(
+            "Replay TCP Send() failed."
+            << " errno="
+            << static_cast<int>(
+                   m_socket->GetErrno()));
+
+        return;
+    }
+
+    NS_LOG_INFO(
+        "Replay "
+        << (m_totResent + 1)
+        << " / "
+        << m_numResent
+        << ": TCP accepted "
+        << sent
+        << " / "
+        << sendPacket->GetSize()
+        << " bytes");
+
     m_totResent++;
 
-    m_txTrace(packet);
-    m_totBytes += m_pktSize;    
-    Address localAddress;
-    m_socket->GetSockName(localAddress);
-    if (InetSocketAddress::IsMatchingType(m_peer))
-    {   
-        NS_LOG_INFO("\nAt time " << Simulator::Now().As(Time::S) << " MitM-Replay application sent "
-                                << packet->GetSize() << " bytes to "
-                                << InetSocketAddress::ConvertFrom(m_peer).GetIpv4() << " port "
-                                << InetSocketAddress::ConvertFrom(m_peer).GetPort()
-                                << " total Tx " << m_totBytes << " bytes");
-        m_txTraceWithAddresses(packet, localAddress, InetSocketAddress::ConvertFrom(m_peer));
-        
-    }
-    m_sendEvent =
-        Simulator::Schedule(
-            MilliSeconds(250),
-            &MitmReplayApplication::SendPacket,
-            this,
-            packet);
+    m_txTrace(sendPacket);
 
-}
+    m_totBytes +=
+        static_cast<uint64_t>(sent);
+
+    Address localAddress;
+
+    m_socket->GetSockName(
+        localAddress);
+
+    if (InetSocketAddress::IsMatchingType(m_peer))
+    {
+        NS_LOG_INFO(
+            "At time "
+            << Simulator::Now().As(Time::S)
+            << " MitM-Replay application sent "
+            << sent
+            << " bytes to "
+            << InetSocketAddress::ConvertFrom(
+                   m_peer)
+                   .GetIpv4()
+            << " port "
+            << InetSocketAddress::ConvertFrom(
+                   m_peer)
+                   .GetPort()
+            << " total Tx "
+            << m_totBytes
+            << " bytes");
+
+        m_txTraceWithAddresses(
+            sendPacket,
+            localAddress,
+            InetSocketAddress::ConvertFrom(
+                m_peer));
+    }
+
+    if (m_totResent < m_numResent)
+    {
+        /*
+         * Make another independent byte-level packet for
+         * the next replay event as well.
+         */
+        Ptr<Packet> nextReplay =
+            DeepCopyPacketBytes(packet);
+
+        m_sendEvent =
+            Simulator::Schedule(
+                MilliSeconds(250),
+                &MitmReplayApplication::SendPacket,
+                this,
+                nextReplay);
+    }
+    else
+    {
+        NS_LOG_INFO(
+            "Finished "
+            << m_numResent
+            << " replay transmissions");
+
+        m_totResent = 0;
+    }}
 
 void
 MitmReplayApplication::DoConnectionSucceeded(Ptr<Socket> socket)
 {
     NS_LOG_FUNCTION(this << socket);
-    // ScheduleStartEvent();
+
+    Address local;
+    Address peer;
+
+    socket->GetSockName(local);
+    socket->GetPeerName(peer);
+
+    NS_LOG_INFO(
+        "PRIMARY outgoing TCP connection succeeded. "
+        << "Local=" << local
+        << " Peer=" << peer
+    );
 }
 
 } // Namespace ns3

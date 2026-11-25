@@ -18,10 +18,20 @@ class LoggingPacketSink : public PacketSink
     ~LoggingPacketSink() override;
 
   private:
-    void LogPayload(Ptr<const Packet> packet, const Address& from);
-    void LogPayloadWithHeader(Ptr<const Packet> packet,const Address& from,const Address& local, const SeqTsSizeHeader& header);
-    std::string m_filePath;
-    bool m_flag;
+
+    void LogPayload(
+        Ptr<const Packet> packet,
+        const Address& from);
+
+    void LogPayloadWithHeader(
+        Ptr<const Packet> packet,
+        const Address& from,
+        const Address& local,
+        const SeqTsSizeHeader& header);
+        std::string m_filePath;
+
+  protected:
+    void NotifyConstructionCompleted() override;
 };
 
 } // namespace ns3

@@ -122,6 +122,8 @@ StringSenderApplication::ConnectionSucceeded(Ptr<Socket> socket)
         << m_message.size()
         << " bytes");
 
+    PrepareMessage();
+
     SendRemainingData();
 }
 

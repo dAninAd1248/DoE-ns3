@@ -2,20 +2,21 @@
 
 #include "ns3/log.h"
 #include "ns3/packet.h"
-#include "ns3/simulator.h"
 #include "ns3/seq-ts-size-header.h"
-#include <iomanip>
-#include <sstream>
-#include <iostream>
-#include <fstream>
-#include <vector>
+#include "ns3/simulator.h"
 #include "ns3/string.h"
+
+#include <fstream>
+#include <string>
+#include <vector>
 
 namespace ns3
 {
 
 NS_LOG_COMPONENT_DEFINE("LoggingPacketSink");
+
 NS_OBJECT_ENSURE_REGISTERED(LoggingPacketSink);
+
 
 TypeId
 LoggingPacketSink::GetTypeId()
@@ -25,89 +26,96 @@ LoggingPacketSink::GetTypeId()
             .SetParent<PacketSink>()
             .SetGroupName("Applications")
             .AddConstructor<LoggingPacketSink>()
-            .AddAttribute("FilePath", "Name of path used to store the info received",
-            StringValue(""),
-            MakeStringAccessor(&LoggingPacketSink::m_filePath),
-            MakeStringChecker());
+            .AddAttribute(
+                "FilePath",
+                "Path used to store the received packet information.",
+                StringValue(""),
+                MakeStringAccessor(
+                    &LoggingPacketSink::m_filePath),
+                MakeStringChecker());
+
     return tid;
 }
 
+
 LoggingPacketSink::LoggingPacketSink()
 {
-    TraceConnectWithoutContext(
+    NS_LOG_FUNCTION(this);
+}
+
+LoggingPacketSink::~LoggingPacketSink()
+{
+    NS_LOG_FUNCTION(this);
+}
+
+void
+LoggingPacketSink::NotifyConstructionCompleted()
+{
+    PacketSink::NotifyConstructionCompleted();
+
+    NS_LOG_FUNCTION(this);
+
+    bool rawConnected =
+        TraceConnectWithoutContext(
+            "Rx",
+            MakeCallback(
+                &LoggingPacketSink::LogPayload,
+                this));
+
+    bool headerConnected =
+        TraceConnectWithoutContext(
             "RxWithSeqTsSize",
             MakeCallback(
                 &LoggingPacketSink::LogPayloadWithHeader,
-                this
-            )
-        );
+                this));
+
+    NS_LOG_INFO(
+        "LoggingPacketSink traces connected after construction. "
+        << "Rx = " << rawConnected
+        << ", RxWithSeqTsSize = "
+        << headerConnected);
 }
 
-LoggingPacketSink::~LoggingPacketSink() = default;
 
+/*
+ * Raw receive callback.
+ *
+ * IMPORTANT:
+ *
+ * Do NOT call RemoveHeader() here.
+ *
+ * TCP is a byte stream. A raw Rx callback is not guaranteed
+ * to contain exactly one complete SeqTsSizeHeader frame.
+ *
+ * This function is only being used to verify that data actually
+ * arrived at the final sink.
+ */
 void
-LoggingPacketSink::LogPayload(Ptr<const Packet> packet, const Address& from)
+LoggingPacketSink::LogPayload(
+    Ptr<const Packet> packet,
+    const Address& from)
 {
-    (void)from;
-    SeqTsSizeHeader header;
-    Ptr<Packet> packetCopy = packet->Copy();
-    packetCopy->RemoveHeader(header);
-    Time sentTime = header.GetTs();
-    // uint32_t sequence = header.GetSeq();
-    // uint64_t originalSize = header.GetSize();
+    NS_LOG_FUNCTION(this << packet << from);
 
-    Time receivedTime = Simulator::Now();
-
-    Time delay = receivedTime - sentTime;
-
-    // NS_LOG_INFO(
-    //     "Sent: " << sentTime.GetSeconds() << " s"
-    //     << " Received: " << receivedTime.GetSeconds() << " s"
-    //     << " Delay: " << delay.GetMilliSeconds() << " ms"
-    // );
+    NS_LOG_INFO(
+        "RAW LoggingPacketSink Rx: received "
+        << packet->GetSize()
+        << " bytes from "
+        << from);
+}
 
 
-    std::ofstream latencyFile("latency-log.txt", std::ios::app);
-
-
-
-    std::vector<uint8_t> bytes(packetCopy->GetSize());
-
-
-    packetCopy->CopyData(bytes.data(), bytes.size());
-
-    std::ostringstream payload;
-    payload << std::hex << std::setfill('0');
-    for (uint8_t byte : bytes)
-    {
-        payload << std::setw(2) << static_cast<unsigned>(byte) << ' ';
-    }
-    // std::string text(bytes.begin(), bytes.end());
-    // NS_LOG_INFO("PacketSink payload (" << bytes.size() << " bytes): " << payload.str());
-    
-    // NS_LOG_INFO(
-    // "PacketSink payload (" 
-    // << bytes.size() 
-    // << " bytes): " 
-    // << payload.str()
-    // );
-
-
-
-    // NS_LOG_INFO("Opening file: " << m_filePath);
-    if(m_flag){
-        std::ofstream file(m_filePath);
-        file
-            << "Sent: " << sentTime.GetSeconds() << " s"
-            << " Received: " << receivedTime.GetSeconds() << " s"
-            << " Delay: " << delay.GetMilliSeconds() << " ms"
-            << '\n';
-
-        file.close();
-        m_flag = false;}
-    }
-
-
+/*
+ * Called after PacketSink has reconstructed a complete
+ * SeqTsSizeHeader application frame.
+ *
+ * At this point:
+ *
+ *     packet = payload only
+ *     header = original SeqTsSizeHeader
+ *
+ * Therefore we do NOT remove a header from packet here.
+ */
 void
 LoggingPacketSink::LogPayloadWithHeader(
     Ptr<const Packet> packet,
@@ -115,26 +123,111 @@ LoggingPacketSink::LogPayloadWithHeader(
     const Address& local,
     const SeqTsSizeHeader& header)
 {
-    Time sentTime = header.GetTs();
-    Time receivedTime = Simulator::Now();
-    Time delay = receivedTime - sentTime;
+    NS_LOG_FUNCTION(
+        this
+        << packet
+        << from
+        << local);
 
-    std::vector<uint8_t> bytes(packet->GetSize());
+    const Time sentTime =
+        header.GetTs();
+
+    const Time receivedTime =
+        Simulator::Now();
+
+    const Time delay =
+        receivedTime - sentTime;
+
+    /*
+     * The packet passed by RxWithSeqTsSize should contain
+     * only the application payload.
+     */
+    std::vector<uint8_t> bytes(
+        packet->GetSize());
 
     if (!bytes.empty())
     {
-        packet->CopyData(bytes.data(), bytes.size());
+        packet->CopyData(
+            bytes.data(),
+            static_cast<uint32_t>(
+                bytes.size()));
     }
 
-    std::string text(bytes.begin(), bytes.end());
+    const std::string text(
+        bytes.begin(),
+        bytes.end());
 
     NS_LOG_INFO(
-        "Seq: " << header.GetSeq()
-        << " | Sent: " << sentTime.GetSeconds() << " s"
-        << " | Received: " << receivedTime.GetSeconds() << " s"
-        << " | Age: " << delay.GetMilliSeconds() << " ms"
-        << " | Message: " << text
-    );
+        "HEADER-AWARE RECEIVE"
+        << " | Seq=" << header.GetSeq()
+        << " | FramedSize=" << header.GetSize()
+        << " | PayloadSize=" << packet->GetSize()
+        << " | Sent=" << sentTime.GetSeconds()
+        << " s"
+        << " | Received=" << receivedTime.GetSeconds()
+        << " s"
+        << " | Age=" << delay.GetMilliSeconds()
+        << " ms"
+        << " | From=" << from
+        << " | Local=" << local
+        << " | Message=\"" << text << "\"");
+
+    /*
+     * Don't try to create a file if FilePath wasn't configured.
+     */
+    if (m_filePath.empty())
+    {
+        NS_LOG_WARN(
+            "FilePath is empty; skipping file output.");
+
+        return;
+    }
+
+    /*
+     * Append rather than overwrite so multiple messages
+     * remain in the latency log.
+     */
+    std::ofstream file(
+        m_filePath,
+        std::ios::out | std::ios::app);
+
+    if (!file.is_open())
+    {
+        NS_LOG_ERROR(
+            "Failed to open log file: "
+            << m_filePath);
+
+        return;
+    }
+
+    file
+        << "Seq: "
+        << header.GetSeq()
+
+        << " | FrameSize: "
+        << header.GetSize()
+
+        << " | PayloadSize: "
+        << packet->GetSize()
+
+        << " | Sent: "
+        << sentTime.GetSeconds()
+        << " s"
+
+        << " | Received: "
+        << receivedTime.GetSeconds()
+        << " s"
+
+        << " | Age: "
+        << delay.GetMilliSeconds()
+        << " ms"
+
+        << " | Message: "
+        << text
+
+        << '\n';
+
+    file.close();
 }
 
 } // namespace ns3

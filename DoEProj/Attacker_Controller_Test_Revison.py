@@ -161,7 +161,7 @@ def runTest(RunError,FilePath, ErrorRate=0.2, Attack1=True, Attack2=True):
         mitm1_helper = ns.replayAttackHelper(
             "ns3::TcpSocketFactory", mitm_local_address, receiver_target_address1
         )
-        mitm1_helper.SetAttribute("numPacketResent", ns.UintegerValue(2))
+        mitm1_helper.SetAttribute("numPacketResent", ns.UintegerValue(9))
     else:
         mitm1_helper = ns.ApplicationHelper("ns3::MitmTcpRelayApplication")
         mitm1_helper.SetAttribute("Local", ns.AddressValue(mitm_local_address))
@@ -242,12 +242,6 @@ def runTest(RunError,FilePath, ErrorRate=0.2, Attack1=True, Attack2=True):
     #     "Remote",
     #     ,
     # )
-
-    sender1_app = sender1.Install(source)
-
-
-    sender1_app.Start(ns.Seconds(1.0))
-    sender1_app.Stop(ns.Seconds(38.0))
 
     # sender2.SetAttribute("MaxBytes", ns.UintegerValue(4096))
     # sender2.SetAttribute("SendSize", ns.UintegerValue(512))
@@ -394,13 +388,25 @@ def runTest(RunError,FilePath, ErrorRate=0.2, Attack1=True, Attack2=True):
         print("Simulator destroyed successfully")
     return
 
-
+# runTest(RunError=False, FilePath=f"DoEProj/wcnps/Logs/NoAttack/MessageLifelogNoErrorNoAttack.txt", Attack1=False, Attack2=False)
+# runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/NoAttack/MessageLife0.01ErrNoAttack.txt", Attack1=False, Attack2=False)
+# runTest(RunError=True, ErrorRate=0.05, FilePath=f"DoEProj/wcnps/Logs/NoAttack/MessageLife0.05ErrNoAttack.txt", Attack1=False, Attack2=False)
+# runTest(RunError=True, ErrorRate=0.1, FilePath=f"DoEProj/wcnps/Logs/NoAttack/MessageLife0.1ErrNoAttack.txt", Attack1=False, Attack2=False)
+# runTest(RunError=True, ErrorRate=0.2, FilePath=f"DoEProj/wcnps/Logs/NoAttack/MessageLife0.2ErrNoAttacky.txt", Attack1=False, Attack2=False)
 #mitm 1 has replay
-runTest(RunError=False, FilePath=f"DoEProj/wcnps/Logs/LatencylogNoError.txt", Attack1=True, Attack2=False)
-runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/Latency0.01Err.txt", Attack1=True, Attack2=False)
-runTest(RunError=True, ErrorRate=0.05, FilePath=f"DoEProj/wcnps/Logs/Latency0.05.txt", Attack1=True, Attack2=False)
-runTest(RunError=True, ErrorRate=0.1, FilePath=f"DoEProj/wcnps/Logs/Latencylog0.1.txt", Attack1=True, Attack2=False)
-runTest(RunError=True, ErrorRate=0.2, FilePath=f"DoEProj/wcnps/Logs/Latencylog0.2.txt", Attack1=True, Attack2=False)
+
+runTest(RunError=False, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLifeNoErrorOnlyReplay.txt", Attack1=True, Attack2=False)
+runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.01ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+runTest(RunError=True, ErrorRate=0.05, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.05ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+runTest(RunError=True, ErrorRate=0.1, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.1ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+runTest(RunError=True, ErrorRate=0.2, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.2ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+
+# runTest(RunError=False, FilePath=f"DoEProj/wcnps/Logs/ByteFill/MessageLifelogNoErrorByteFill.txt", Attack1=False, Attack2=True)
+# runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/ByteFill/MessageLife0.01ErrByteFill.txt", Attack1=False, Attack2=True)
+# runTest(RunError=True, ErrorRate=0.05, FilePath=f"DoEProj/wcnps/Logs/ByteFill/MessageLife0.05ErrByteFill.txt", Attack1=False, Attack2=True)
+# runTest(RunError=True, ErrorRate=0.1, FilePath=f"DoEProj/wcnps/Logs/ByteFill/MessageLife0.1ErrByteFill.txt", Attack1=False, Attack2=True)
+# runTest(RunError=True, ErrorRate=0.2, FilePath=f"DoEProj/wcnps/Logs/ByteFill/MessageLife0.2ErrByteFill.txt", Attack1=False, Attack2=True)
+
 
 
 
