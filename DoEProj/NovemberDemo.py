@@ -19,7 +19,6 @@ import sys
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--testArgs", type=str, default=None)
-parser.add_argument("--microGridArgs", type=str, default=None)
 parser.add_argument("--FilePath", type=str, default="DoEProj/appFileExecutionTestLogs/LogTest.txt")
 parser.add_argument("--Latency", type=str)
 parser.add_argument("--Jitter", type=str)
@@ -43,7 +42,7 @@ def runTest(RunError,args):
     nodes = ns.NodeContainer()
     nodes.Create(4)
 
-    testArgs = args.testArgs
+    testArgs = args.testArgs #should name this better. testArgs == the message sent by the senderApp
     FilePath = args.FilePath
     DataRate = args.DataRate + "Mbps"
     delay = args.Delay + "ms"
@@ -163,8 +162,8 @@ def runTest(RunError,args):
 
 
     #LoggingPacketSink
-    if(testArgs != None):
-        digi_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
+    if(testArgs != None): #in case no str message is given
+        digi_helper = ns.ApplicationHelper("ns3::APILoggingPacketSink")
         digi_helper.SetAttribute(
                 "Protocol",
                 ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),)
@@ -178,15 +177,38 @@ def runTest(RunError,args):
             "FilePath",
             ns.StringValue(FilePath)
         )
+
+
+        phys_helper = ns.ApplicationHelper("ns3::APILoggingPacketSink")
+        phys_helper.SetAttribute(
+                "Protocol",
+                ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
+            )
+        phys_helper.SetAttribute(
+                "Local",
+                ns.AddressValue(
+                    ns.InetSocketAddress(ns.Ipv4Address.GetAny(), phys_port).ConvertTo()
+            ),
+            )
+        phys_helper.SetAttribute(
+                "FilePath",
+                ns.StringValue(FilePath)
+            )
     else:
         digi_address = ns.InetSocketAddress( 
         ns.Ipv4Address.GetAny(),
         digi_port).ConvertTo()
         digi_helper = ns.PacketSinkHelper(
         "ns3::TcpSocketFactory",
-        digi_address
+        digi_address)
 
-    )
+        phys_address = ns.InetSocketAddress( 
+        ns.Ipv4Address.GetAny(),
+        phys_port).ConvertTo()
+
+        phys_helper = ns.PacketSinkHelper(
+        "ns3::TcpSocketFactory",
+        phys_address)
 
     digi_app = digi_helper.Install(nodes.Get(2))
 
@@ -213,30 +235,30 @@ def runTest(RunError,args):
     # ).ConvertTo()
 
     #LoggingPacketSink
-    if(testArgs!= None):
-        phys_helper = ns.ApplicationHelper("ns3::APILoggingPacketSink")
-        phys_helper.SetAttribute(
-                "Protocol",
-                ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
-            )
-        phys_helper.SetAttribute(
-                "Local",
-                ns.AddressValue(
-                    ns.InetSocketAddress(ns.Ipv4Address.GetAny(), phys_port).ConvertTo()
-            ),
-            )
-        phys_helper.SetAttribute(
-                "FilePath",
-                ns.StringValue(FilePath)
-            )
-    else:
-        phys_address = ns.InetSocketAddress( 
-        ns.Ipv4Address.GetAny(),
-        phys_port).ConvertTo()
+    # if(testArgs!= None):
+    #     phys_helper = ns.ApplicationHelper("ns3::APILoggingPacketSink")
+    #     phys_helper.SetAttribute(
+    #             "Protocol",
+    #             ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
+    #         )
+    #     phys_helper.SetAttribute(
+    #             "Local",
+    #             ns.AddressValue(
+    #                 ns.InetSocketAddress(ns.Ipv4Address.GetAny(), phys_port).ConvertTo()
+    #         ),
+    #         )
+    #     phys_helper.SetAttribute(
+    #             "FilePath",
+    #             ns.StringValue(FilePath)
+    #         )
+    # else:
+    #     phys_address = ns.InetSocketAddress( 
+    #     ns.Ipv4Address.GetAny(),
+    #     phys_port).ConvertTo()
 
-        phys_helper = ns.PacketSinkHelper(
-        "ns3::TcpSocketFactory",
-        phys_address)
+    #     phys_helper = ns.PacketSinkHelper(
+    #     "ns3::TcpSocketFactory",
+    #     phys_address)
     phys_app = phys_helper.Install(nodes.Get(3))
 
     phys_app.Start(ns.Seconds(1.0))

@@ -1,14 +1,40 @@
 # NS_LOG="ControllerAttackerApplication=level_info" ./ns3 run DoEProj/Attacker_Controller_Test.py > data/controller_log.txt 2>&1
 #!/usr/bin/env python3
 import cppyy
+import argparse
+
 from ns import ns
 ns.RngSeedManager.SetSeed(42)
 ns.RngSeedManager.SetRun(1)
 
-def runTest(RunError,FilePath, ErrorRate=0.2, Attack1=True, Attack2=True):
+parser = argparse.ArgumentParser()
+parser.add_argument("--testArgs", type=str, default=None)
+parser.add_argument("--FilePath", type=str, default="DoEProj/capstoneLogs/LogTest.txt")
+parser.add_argument("--Latency", type=str, default=None)  #this one is unused for now (i think this one is calculated by the tiemr I implemented last tiem)
+parser.add_argument("--Jitter", type=str, default=None)  #this one is unused for now
+parser.add_argument("--PacketLoss", type=float, default=None)  #this one is unused for now
+parser.add_argument("--Bandwidth", type=str)  #this one is unused for now
+parser.add_argument("--DataRate", type=str)
+parser.add_argument("--Delay", type=str)
+
+
+
+args = parser.parse_args()
+
+ErrorRate = args.PacketLoss
+
+
+
+def runTest(RunError,args, FilePath, ErrorRate=ErrorRate, Attack1=True, Attack2=True):
     # ------------------------------------------------
     # 1. Create nodes: Source -> MITM 1 / MITM 2 -> Receiver
     # ------------------------------------------------
+
+    testArgs = args.testArgs
+    FilePath = args.FilePath
+    DataRate = args.DataRate + "Mbps"
+    delay = args.Delay + "ms"
+    
 
     nodes = ns.NodeContainer()
     nodes.Create(5)
@@ -24,8 +50,8 @@ def runTest(RunError,FilePath, ErrorRate=0.2, Attack1=True, Attack2=True):
     # ------------------------------------------------
 
     point_to_point = ns.PointToPointHelper()
-    point_to_point.SetDeviceAttribute("DataRate", ns.StringValue("5Mbps"))
-    point_to_point.SetChannelAttribute("Delay", ns.StringValue("2ms"))
+    point_to_point.SetDeviceAttribute("DataRate", ns.StringValue(DataRate))
+    point_to_point.SetChannelAttribute("Delay", ns.StringValue(delay))
 
     # Source <-> Controller
 
@@ -113,7 +139,7 @@ def runTest(RunError,FilePath, ErrorRate=0.2, Attack1=True, Attack2=True):
     victim_port = 6000
     # remote_sink_address = ns.InetSocketAddress(ns.Ipv4Address.GetAny(), remote_port).ConvertTo()
     # sink_helper = ns.PacketSinkHelper("ns3::TcpSocketFactory", remote_sink_address)
-    sink_helper = ns.ApplicationHelper("ns3::LoggingPacketSink")
+    sink_helper = ns.ApplicationHelper("ns3::APILoggingPacketSink")
     sink_helper.SetAttribute(
         "Protocol",
         ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
@@ -221,7 +247,7 @@ def runTest(RunError,FilePath, ErrorRate=0.2, Attack1=True, Attack2=True):
     # Send 100 KB total
     sender1.SetAttribute(
         "Message",
-        ns.StringValue("Test")
+        ns.StringValue(testArgs)
     )
 
     sender1_app = sender1.Install(nodes.Get(0))
@@ -229,22 +255,6 @@ def runTest(RunError,FilePath, ErrorRate=0.2, Attack1=True, Attack2=True):
     sender1_app.Start(ns.Seconds(1.0))
     sender1_app.Stop(ns.Seconds(38.0))
 
-    # sender1 = ns.ApplicationHelper("ns3::LoggingBulkSendApplication")
-    # sender1.SetAttribute(
-    #     "Protocol",
-    #     ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),
-    # )
-    # sender1.SetAttribute(
-    #     "EnableSeqTsSizeHeader",
-    #     ns.BooleanValue(True),
-    # )
-    # sender1.SetAttribute(
-    #     "Remote",
-    #     ,
-    # )
-
-    # sender2.SetAttribute("MaxBytes", ns.UintegerValue(4096))
-    # sender2.SetAttribute("SendSize", ns.UintegerValue(512))
 
     # ------------------------------------------------
     # 7. Run simulation
