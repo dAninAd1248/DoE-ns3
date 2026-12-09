@@ -7,6 +7,7 @@ import subprocess
 import os
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, status
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 app = FastAPI(
@@ -517,3 +518,10 @@ def system_health():
             if test["status"] == TestStatus.QUEUED
         ),
     }
+
+
+app.mount(
+    "/",
+    StaticFiles(directory=Path(__file__).resolve().parents[1] / "web", html=True),
+    name="website",
+)

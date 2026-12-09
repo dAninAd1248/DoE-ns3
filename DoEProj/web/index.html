@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DoE Project Testbed</title>
+  <script defer src="app.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    body { max-width: 700px; margin: 40px auto; padding: 0 16px; font: 16px Arial, sans-serif; color: #222; }
+    section { margin-top: 24px; }
+    label { display: block; margin: 12px 0 5px; }
+    input, select { box-sizing: border-box; width: 100%; padding: 9px; }
+    button { margin: 8px 8px 0 0; padding: 9px 14px; cursor: pointer; }
+    .error { color: #b00020; }
+    pre { padding: 12px; background: #f2f2f2; white-space: pre-wrap; overflow-wrap: anywhere; }
+    [x-cloak] { display: none !important; }
+  </style>
+</head>
+<body x-data="testbedApp()" x-cloak>
+  <h1>DoE Project Testbed</h1>
+
+  <section x-show="screen === 'login'">
+    <form @submit.prevent="login()">
+      <label for="username">Name</label>
+      <input id="username" x-model.trim="username" required>
+      <button>Continue</button>
+    </form>
+  </section>
+
+  <section x-show="screen === 'home'">
+    <h2 x-text="`Hello, ${username}`"></h2>
+    <button @click="screen = 'testbeds'">Run tests</button>
+    <button @click="openLogs()">View output / logs</button>
+    <button @click="screen = 'exit'">Exit</button>
+  </section>
+
+  <section x-show="screen === 'testbeds'">
+    <h2>Choose a testbed</h2>
+    <button @click="selectTestbed('Digital Twin')">Digital Twin Testbed</button>
+    <button @click="selectTestbed('Microgrid')">Microgrid Testbed</button>
+    <button @click="screen = 'home'">Back</button>
+  </section>
+
+  <section x-show="screen === 'testbed'">
+    <h2 x-text="testbed"></h2>
+    <button @click="prepareTest()">Run custom test</button>
+    <button @click="openLogs()">View output / logs</button>
+    <button @click="screen = 'testbeds'">Back</button>
+  </section>
+
+  <section x-show="screen === 'configure'">
+    <h2>Run custom test</h2>
+    <form @submit.prevent="submitTest()">
+      <label for="latency">Latency (ms)</label>
+      <input id="latency" type="number" x-model.number="form.latency" min="0" step="any" required>
+      <label for="bandwidth">Bandwidth (Mbps)</label>
+      <input id="bandwidth" type="number" x-model.number="form.bandwidth" min="0.001" step="any" required>
+      <label for="packet-loss">Packet loss (%)</label>
+      <input id="packet-loss" type="number" x-model.number="form.packetLoss" min="0" max="100" step="any" required>
+      <label for="jitter">Jitter (ms)</label>
+      <input id="jitter" type="number" x-model.number="form.jitter" min="0" step="any" required>
+      <p class="error" x-show="error" x-text="error"></p>
+      <button :disabled="busy" x-text="busy ? 'Submitting…' : 'Submit test'"></button>
+      <button type="button" @click="screen = 'testbed'">Cancel</button>
+    </form>
+  </section>
+
+  <section x-show="screen === 'result'">
+    <h2>Test submitted</h2>
+    <p>Test ID: <code x-text="lastTest.id"></code></p>
+    <p>Status: <span x-text="lastTest.status"></span></p>
+    <p class="error" x-show="error" x-text="error"></p>
+    <button @click="openLogs(lastTest.id)">View logs</button>
+    <button @click="prepareTest()">Run another test</button>
+    <button @click="screen = 'home'">Main menu</button>
+  </section>
+
+  <section x-show="screen === 'logs'">
+    <h2>View output / logs</h2>
+    <p class="error" x-show="error" x-text="error"></p>
+    <p x-show="busy">Loading…</p>
+    <p x-show="!busy && tests.length === 0 && !error">No tests are available.</p>
+    <div x-show="tests.length > 0">
+      <label for="test-select">Test</label>
+      <select id="test-select" x-model="selectedTestId">
+        <template x-for="test in tests" :key="test.id">
+          <option :value="test.id" x-text="`${test.name} [${test.status}]`"></option>
+        </template>
+      </select>
+      <button @click="loadLogs()" :disabled="busy || !selectedTestId">Load logs</button>
+    </div>
+    <pre x-show="logsText" x-text="logsText"></pre>
+    <button @click="refreshTests()" :disabled="busy">Refresh</button>
+    <button @click="screen = 'home'">Main menu</button>
+  </section>
+
+  <section x-show="screen === 'exit'">
+    <h2 x-text="`Goodbye, ${username}`"></h2>
+    <button @click="screen = 'home'">Main menu</button>
+  </section>
+
+</body>
+</html>
