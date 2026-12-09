@@ -139,7 +139,7 @@ def runTest(RunError,args, FilePath, ErrorRate=ErrorRate, Attack1=True, Attack2=
     victim_port = 6000
     # remote_sink_address = ns.InetSocketAddress(ns.Ipv4Address.GetAny(), remote_port).ConvertTo()
     # sink_helper = ns.PacketSinkHelper("ns3::TcpSocketFactory", remote_sink_address)
-    sink_helper = ns.ApplicationHelper("ns3::APILoggingPacketSink")
+    sink_helper = ns.ApplicationHelper("ns3::LoggingPacketSink") #this is the one i made to keep track of the latency
     sink_helper.SetAttribute(
         "Protocol",
         ns.TypeIdValue(ns.TcpSocketFactory.GetTypeId()),

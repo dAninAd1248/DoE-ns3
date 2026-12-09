@@ -197,6 +197,37 @@ def get_test_details(test_id: str):
 # POST /api/v1/tests/{id}/start
 # ---------------------------------------------------------------------
 
+# def test_checker(test_id: str):
+#     test = get_test(test_id)
+#     if(test["status"] != TestStatus.COMPLETED):
+#         repo_root = Path(__file__).resolve().parents[2]
+#         file_path = Path(test["result_File_Destination"])
+#         if not file_path.is_absolute():
+#             file_path = repo_root / file_path
+
+
+#         print(file_path, flush=True)
+
+#         if file_path.exists():
+#             # print(f"\nFile path: {file_path}\n")
+#             test["status"] = TestStatus.COMPLETED
+#             log = ""
+#             with open(file_path, "r") as file:
+#                 log = file.read()
+                
+#             test["logs"].append({
+#                         "timestamp": now(),
+#                         "message": log,
+#                     })
+
+#         else:
+#             print("File does not exist")
+#             return {"Message":"Results not ready yet",
+#                     "Job status": test["status"]}
+
+
+
+
 @app.post(
     "/api/v1/tests/{test_id}/start",
     status_code=status.HTTP_202_ACCEPTED,
@@ -292,7 +323,7 @@ def start_test(test_id: str):
                 [
                     "./ns3",
                     "run",
-                    "DoEProj/NovemberDemo.py",
+                    "DoEProj/Attacker_Controller_Test_Revision.py",
                     "--",
                     f"--testArgs={message}",
                     f"--FilePath={fileName}",
@@ -417,7 +448,6 @@ def cancel_test(test_id: str):
 
 @app.get("/api/v1/tests/{test_id}/logs")
 def get_test_logs(test_id: str):
-
     test = get_test(test_id)
     if(test["status"] != TestStatus.COMPLETED):
         repo_root = Path(__file__).resolve().parents[2]
