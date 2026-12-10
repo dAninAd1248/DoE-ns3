@@ -56,6 +56,8 @@ class NetworkConfiguration(BaseModel):
 class ApplicationConfiguration(BaseModel):
     ReplayAttack: bool = Field(default=True)
     BytefillAttack: bool = Field(default=True)
+    dataTrafficLimit4DualAttacker : int = Field(default=200, ge=0)
+
 
 class TestConfiguration(BaseModel):
     duration_seconds: int = Field(default=300, gt=0)
@@ -314,6 +316,7 @@ def start_test(test_id: str):
         --------------------------------------------------
         Replay Attack   : {"ENABLED" if applications["ReplayAttack"] else "DISABLED"}
         Bytefill Attack : {"ENABLED" if applications["BytefillAttack"] else "DISABLED"}
+        Dual attack path traffic limit: {applications["dataTrafficLimit4DualAttacker"]}
         """
 
         env = os.environ.copy()
@@ -351,6 +354,7 @@ def start_test(test_id: str):
                     f"--ReplayAttack={str(applications['ReplayAttack']).lower()}",
                     f"--ReplayAmmount={network['ReplayAmmount']}",
                     f"--BytefillAttack={str(applications['BytefillAttack']).lower()}"
+                    f"--MaxData_MB={applications["dataTrafficLimit4DualAttacker"]}"
 
                 ],
                 cwd=repo_root,

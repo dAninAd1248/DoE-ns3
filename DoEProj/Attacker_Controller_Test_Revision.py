@@ -16,6 +16,7 @@ parser.add_argument("--PacketLoss", type=float, default=None)  #this one is unus
 parser.add_argument("--Bandwidth", type=str)  #this one is unused for now
 parser.add_argument("--DataRate", type=str)
 parser.add_argument("--Delay", type=str)
+parser.add_argument("--MaxData_MB", type=int, default=200)
 
 def str_to_bool(value):
     if value.lower() == "true":
@@ -35,15 +36,16 @@ args = parser.parse_args()
 
 
 
-def runTest(RunError,args, FilePath, ErrorRate=ErrorRate, Attack1=True, Attack2=True):
+def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack2=True):
     # ------------------------------------------------
     # 1. Create nodes: Source -> MITM 1 / MITM 2 -> Receiver
     # ------------------------------------------------
 
-    testArgs = args.testArgs
-    FilePath = args.FilePath
+    testArgs = args.testArgs #str e
+    FilePath = FilePath
     DataRate = args.DataRate + "Mbps"
     delay = args.Delay + "ms"
+    MaxData_MB = args.MaxData_MB
     
 
     nodes = ns.NodeContainer()
@@ -241,7 +243,7 @@ def runTest(RunError,args, FilePath, ErrorRate=ErrorRate, Attack1=True, Attack2=
 
     AttackerControllerHelper.SetAttribute(
         "MaxBytes",
-        ns.UintegerValue(200_000_000)
+        ns.UintegerValue(MaxData_MB * 1_000_000)
     )
 
     controllerApp = AttackerControllerHelper.Install(AttackerController)
