@@ -17,11 +17,21 @@ parser.add_argument("--Bandwidth", type=str)  #this one is unused for now
 parser.add_argument("--DataRate", type=str)
 parser.add_argument("--Delay", type=str)
 
-
+def str_to_bool(value):
+    if value.lower() == "true":
+        return True
+    elif value.lower() == "false":
+        return False
+    else:
+        raise argparse.ArgumentTypeError("Expected true or false")
+    
+parser.add_argument("--ReplayAttack", type=str_to_bool, default=True)
+parser.add_argument("--ReplayAmmount", type=int, default=9)
+parser.add_argument("--BytefillAttack", type=str_to_bool, default=True)
 
 args = parser.parse_args()
 
-ErrorRate = args.PacketLoss
+
 
 
 
@@ -405,11 +415,18 @@ def runTest(RunError,args, FilePath, ErrorRate=ErrorRate, Attack1=True, Attack2=
 # runTest(RunError=True, ErrorRate=0.2, FilePath=f"DoEProj/wcnps/Logs/NoAttack/MessageLife0.2ErrNoAttacky.txt", Attack1=False, Attack2=False)
 #mitm 1 has replay
 
-runTest(RunError=False, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLifeNoErrorOnlyReplay.txt", Attack1=True, Attack2=False)
-runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.01ErrOnlyReplay.txt", Attack1=True, Attack2=False)
-runTest(RunError=True, ErrorRate=0.05, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.05ErrOnlyReplay.txt", Attack1=True, Attack2=False)
-runTest(RunError=True, ErrorRate=0.1, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.1ErrOnlyReplay.txt", Attack1=True, Attack2=False)
-runTest(RunError=True, ErrorRate=0.2, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.2ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+ErrorRate = args.PacketLoss
+
+if(ErrorRate == 0):
+    runError = False
+else:
+    runError = True
+
+runTest(RunError=runError, args=args,FilePath=args.FilePath, Attack1=args.ReplayAttack, Attack2=args.BytefillAttack)
+# runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.01ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+# runTest(RunError=True, ErrorRate=0.05, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.05ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+# runTest(RunError=True, ErrorRate=0.1, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.1ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+# runTest(RunError=True, ErrorRate=0.2, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.2ErrOnlyReplay.txt", Attack1=True, Attack2=False)
 
 # runTest(RunError=False, FilePath=f"DoEProj/wcnps/Logs/ByteFill/MessageLifelogNoErrorByteFill.txt", Attack1=False, Attack2=True)
 # runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/ByteFill/MessageLife0.01ErrByteFill.txt", Attack1=False, Attack2=True)

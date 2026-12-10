@@ -44,15 +44,28 @@ class NetworkConfiguration(BaseModel):
     dataRate_Mbps: int = Field(default=5, ge=0)
     packet_loss_percent: float = Field(default=0.05, ge=0, le=100)
     bandwidth_mbps: int = Field(default=100, gt=0)
+    # ReplayAttack: bool = Field(default=True)
+    ReplayAmount: int = Field(default=9, gt=0)
+    # BytefillAttack: bool = Field(default=True)
 
 
+# parser.add_argument("--ReplayAttack", type=bool, default=False)
+# parser.add_argument("--ReplayAmount", type=int, default=9)
+# parser.add_argument("--BytefillAttack", type=bool, default=False)
+
+class ApplicationConfiguration(BaseModel):
+    ReplayAttack: bool = Field(default=True)
+    BytefillAttack: bool = Field(default=True)
 
 class TestConfiguration(BaseModel):
     duration_seconds: int = Field(default=300, gt=0)
     network: NetworkConfiguration = Field(
         default_factory=NetworkConfiguration
     )
-    applications: dict[str, Any] = Field(default_factory=dict)
+    # applications: dict[str, Any] = Field(default_factory=dict)
+    applications: ApplicationConfiguration = Field(
+        default_factory=ApplicationConfiguration
+    )
 
 
 class TestCreate(BaseModel):
@@ -299,7 +312,8 @@ def start_test(test_id: str):
 
         APPLICATION CONFIGURATION
         --------------------------------------------------
-        Cyber Attack : {applications.get("cyber_attack", "None")}
+        Replay Attack   : {"ENABLED" if applications["ReplayAttack"] else "DISABLED"}
+        Bytefill Attack : {"ENABLED" if applications["BytefillAttack"] else "DISABLED"}
         """
 
         env = os.environ.copy()
@@ -333,7 +347,11 @@ def start_test(test_id: str):
                     f"--PacketLoss={network["packet_loss_percent"]}",
                     f"--Bandwidth={network["bandwidth_mbps"]}",
                     f"--DataRate={network["dataRate_Mbps"]}",
-                    f"--Delay={network["Delay_ms"]}"
+                    f"--Delay={network["Delay_ms"]}",
+                    f"--ReplayAttack={str(applications['ReplayAttack']).lower()}",
+                    f"--ReplayAmmount={network['ReplayAmmount']}",
+                    f"--BytefillAttack={str(applications['BytefillAttack']).lower()}"
+
                 ],
                 cwd=repo_root,
                 env=env,
