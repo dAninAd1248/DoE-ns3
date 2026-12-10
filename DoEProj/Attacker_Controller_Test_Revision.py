@@ -17,6 +17,7 @@ parser.add_argument("--Bandwidth", type=str)  #this one is unused for now
 parser.add_argument("--DataRate", type=str)
 parser.add_argument("--Delay", type=str)
 parser.add_argument("--MaxData_MB", type=int, default=200)
+parser.add_argument("--SwitchTimerSec", type=int, default=5)
 
 def str_to_bool(value):
     if value.lower() == "true":
@@ -46,6 +47,8 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
     DataRate = args.DataRate + "Mbps"
     delay = args.Delay + "ms"
     MaxData_MB = args.MaxData_MB
+    SwitchTimer = args.SwitchTimerSec
+    
     
 
     nodes = ns.NodeContainer()
@@ -244,6 +247,10 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
     AttackerControllerHelper.SetAttribute(
         "MaxBytes",
         ns.UintegerValue(MaxData_MB * 1_000_000)
+    )
+    AttackerControllerHelper.SetAttribute(
+        "SwitchTimer",
+        ns.UintegerValue(SwitchTimer)
     )
 
     controllerApp = AttackerControllerHelper.Install(AttackerController)

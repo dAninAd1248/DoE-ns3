@@ -45,7 +45,6 @@ class NetworkConfiguration(BaseModel):
     packet_loss_percent: float = Field(default=0.05, ge=0, le=100)
     bandwidth_mbps: int = Field(default=100, gt=0)
     # ReplayAttack: bool = Field(default=True)
-    ReplayAmount: int = Field(default=9, gt=0)
     # BytefillAttack: bool = Field(default=True)
 
 
@@ -56,7 +55,10 @@ class NetworkConfiguration(BaseModel):
 class ApplicationConfiguration(BaseModel):
     ReplayAttack: bool = Field(default=True)
     BytefillAttack: bool = Field(default=True)
-    dataTrafficLimit4DualAttacker : int = Field(default=200, ge=0)
+    MaxBytes : int = Field(default=200, ge=0)
+    switchTimerSec : int = Field(default=5,gt=0)
+    ReplayAmount: int = Field(default=9, gt=0)
+
 
 
 class TestConfiguration(BaseModel):
@@ -314,9 +316,10 @@ def start_test(test_id: str):
 
         APPLICATION CONFIGURATION
         --------------------------------------------------
-        Replay Attack   : {"ENABLED" if applications["ReplayAttack"] else "DISABLED"}
+        Replay Attack : {"ENABLED" if applications["ReplayAttack"] else "DISABLED"}
         Bytefill Attack : {"ENABLED" if applications["BytefillAttack"] else "DISABLED"}
-        Dual attack path traffic limit: {applications["dataTrafficLimit4DualAttacker"]}
+        Dual attack path traffic limit: {applications["MaxBytes"]}
+        Switch timer (seconds): {applications["switchTimerSec"]}
         """
 
         env = os.environ.copy()
@@ -352,9 +355,10 @@ def start_test(test_id: str):
                     f"--DataRate={network["dataRate_Mbps"]}",
                     f"--Delay={network["Delay_ms"]}",
                     f"--ReplayAttack={str(applications['ReplayAttack']).lower()}",
-                    f"--ReplayAmmount={network['ReplayAmmount']}",
+                    f"--ReplayAmmount={applications['ReplayAmount']}",
                     f"--BytefillAttack={str(applications['BytefillAttack']).lower()}"
-                    f"--MaxData_MB={applications["dataTrafficLimit4DualAttacker"]}"
+                    f"--MaxData_MB={applications["MaxBytes"]}"
+                    f"--SwitchTimerSec={applications["switchTimerSec"]}"
 
                 ],
                 cwd=repo_root,
