@@ -1,27 +1,40 @@
 function testbedApp() {
   return {
-    screen: 'login',
-    username: '',
-    testbed: '',
+    screen: 'home',
     busy: false,
     error: '',
     tests: [],
     selectedTestId: '',
     logsText: '',
     lastTest: { id: '', status: 'UNKNOWN' },
-    form: { latency: 50, bandwidth: 100, packetLoss: 1, jitter: 5 },
-
-    login() {
-      this.screen = 'home';
-    },
-
-    selectTestbed(name) {
-      this.testbed = name;
-      this.screen = 'testbed';
+    form: {
+      latency: 50,
+      delay: 50,
+      dataRate: 5,
+      bandwidth: 100,
+      packetLoss: 0.05,
+      jitter: 5,
+      replayAttack: true,
+      replayAmount: 9,
+      bytefillAttack: true,
+      maxBytes: 200,
+      switchTimerSec: 5,
     },
 
     prepareTest() {
-      this.form = { latency: 50, bandwidth: 100, packetLoss: 1, jitter: 5 };
+      this.form = {
+        latency: 50,
+        delay: 50,
+        dataRate: 5,
+        bandwidth: 100,
+        packetLoss: 0.05,
+        jitter: 5,
+        replayAttack: true,
+        replayAmount: 9,
+        bytefillAttack: true,
+        maxBytes: 200,
+        switchTimerSec: 5,
+      };
       this.error = '';
       this.screen = 'configure';
     },
@@ -63,16 +76,24 @@ function testbedApp() {
         const created = await this.request('/api/v1/tests', {
           method: 'POST',
           body: JSON.stringify({
-            name: `${this.testbed} Test`,
+            name: 'Custom Test',
             description: 'Created from the DoE testbed interface',
             configuration: {
               network: {
                 latency_ms: this.form.latency,
+                Delay_ms: this.form.delay,
+                dataRate_Mbps: this.form.dataRate,
                 jitter_ms: this.form.jitter,
                 packet_loss_percent: this.form.packetLoss,
                 bandwidth_mbps: this.form.bandwidth,
               },
-              applications: { cyber_attack: 'No Attack' },
+              applications: {
+                ReplayAttack: this.form.replayAttack,
+                ReplayAmount: this.form.replayAmount,
+                BytefillAttack: this.form.bytefillAttack,
+                MaxBytes: this.form.maxBytes,
+                switchTimerSec: this.form.switchTimerSec,
+              },
             },
           }),
         });
