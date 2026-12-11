@@ -20,21 +20,25 @@ parser.add_argument("--MaxData_MB", type=int, default=200)
 parser.add_argument("--SwitchTimerSec", type=int, default=5)
 
 def str_to_bool(value):
-    if value.lower() == "true":
+    normalizedVal = value.strip().lower()
+    if normalizedVal == "true":
         return True
-    elif value.lower() == "false":
+    elif normalizedVal == "false":
         return False
     else:
+        print(f"Received {value} as value")
         raise argparse.ArgumentTypeError("Expected true or false")
     
+    
 parser.add_argument("--ReplayAttack", type=str_to_bool, default=True)
-parser.add_argument("--ReplayAmmount", type=int, default=9)
+parser.add_argument("--ReplayAmount", type=int, default=9)
 parser.add_argument("--BytefillAttack", type=str_to_bool, default=True)
 
 args = parser.parse_args()
 
 
 
+#TypeError: runTest() missing 2 required positional arguments: 'ErrorRate' and 'strMessage'
 
 
 def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack2=True):
@@ -202,7 +206,7 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
         mitm1_helper = ns.replayAttackHelper(
             "ns3::TcpSocketFactory", mitm_local_address, receiver_target_address1
         )
-        mitm1_helper.SetAttribute("numPacketResent", ns.UintegerValue(9))
+        mitm1_helper.SetAttribute("numPacketResent", ns.UintegerValue(args.ReplayAmount))
     else:
         mitm1_helper = ns.ApplicationHelper("ns3::MitmTcpRelayApplication")
         mitm1_helper.SetAttribute("Local", ns.AddressValue(mitm_local_address))
@@ -431,7 +435,7 @@ if(ErrorRate == 0):
 else:
     runError = True
 
-runTest(RunError=runError, args=args,FilePath=args.FilePath, Attack1=args.ReplayAttack, Attack2=args.BytefillAttack)
+runTest(RunError=runError, ErrorRate=ErrorRate, strMessage=args.testArgs, args=args,FilePath=args.FilePath, Attack1=args.ReplayAttack, Attack2=args.BytefillAttack)
 # runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.01ErrOnlyReplay.txt", Attack1=True, Attack2=False)
 # runTest(RunError=True, ErrorRate=0.05, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.05ErrOnlyReplay.txt", Attack1=True, Attack2=False)
 # runTest(RunError=True, ErrorRate=0.1, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.1ErrOnlyReplay.txt", Attack1=True, Attack2=False)

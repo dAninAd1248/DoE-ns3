@@ -170,7 +170,7 @@ def create_test(request: TestCreate):
         "name": test["name"],
         "status": test["status"],
         "created_at": test["created_at"],
-        "result_File_Destination" : ""
+        "result_File_Destination" : "contrib/doe/capstone"
     }
 
 
@@ -344,7 +344,7 @@ def start_test(test_id: str):
                 [
                     "./ns3",
                     "run",
-                    "DoEProj/Attacker_Controller_Test_Revision.py",
+                    "DoEProj/Attacker_Controller_Test_Final.py",
                     "--",
                     f"--testArgs={message}",
                     f"--FilePath={fileName}",
@@ -355,9 +355,9 @@ def start_test(test_id: str):
                     f"--DataRate={network["dataRate_Mbps"]}",
                     f"--Delay={network["Delay_ms"]}",
                     f"--ReplayAttack={str(applications['ReplayAttack']).lower()}",
-                    f"--ReplayAmmount={applications['ReplayAmount']}",
-                    f"--BytefillAttack={str(applications['BytefillAttack']).lower()}"
-                    f"--MaxData_MB={applications["MaxBytes"]}"
+                    f"--ReplayAmount={applications['ReplayAmount']}",
+                    f"--BytefillAttack={str(applications['BytefillAttack']).lower()}",
+                    f"--MaxData_MB={applications["MaxBytes"]}",
                     f"--SwitchTimerSec={applications["switchTimerSec"]}"
 
                 ],
