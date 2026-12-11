@@ -5,7 +5,9 @@
 #include "ns3/seq-ts-size-header.h"
 #include "ns3/simulator.h"
 #include "ns3/string.h"
+#include "ns3/inet-socket-address.h"
 
+#include <sstream>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -187,6 +189,28 @@ LoggingPacketSink::LogPayloadWithHeader(
      * Append rather than overwrite so multiple messages
      * remain in the latency log.
      */
+
+    std::string mitmSource = "Unknown";
+    std::string sourceIp = "Unknown";
+
+    if (InetSocketAddress::IsMatchingType(from))
+    {
+        Ipv4Address ip =
+            InetSocketAddress::ConvertFrom(from).GetIpv4();
+
+        std::ostringstream ipStream;
+        ipStream << ip;
+        sourceIp = ipStream.str();
+
+        if (ip == Ipv4Address("10.1.4.1"))
+        {
+            mitmSource = "MITM 1";
+        }
+        else if (ip == Ipv4Address("10.1.5.1"))
+        {
+            mitmSource = "MITM 2";
+        }
+    }
     std::ofstream file(
         m_filePath,
         std::ios::out | std::ios::app);
@@ -201,33 +225,18 @@ LoggingPacketSink::LogPayloadWithHeader(
     }
 
     file
-        << "Seq: "
-        << header.GetSeq()
-
-        << " | FrameSize: "
-        << header.GetSize()
-
-        << " | PayloadSize: "
-        << packet->GetSize()
-
-        << " | Sent: "
-        << sentTime.GetSeconds()
-        << " s"
-
-        << " | Received: "
-        << receivedTime.GetSeconds()
-        << " s"
-
-        << " | Age: "
-        << delay.GetMilliSeconds()
-        << " ms"
-
-        << " | Message: "
-        << text
-
+        << "Source: " << mitmSource
+        << " | IP: " << sourceIp
+        << " | Seq: " << header.GetSeq()
+        << " | FrameSize: " << header.GetSize()
+        << " | PayloadSize: " << packet->GetSize()
+        << " | Sent: " << sentTime.GetSeconds() << " s"
+        << " | Received: " << receivedTime.GetSeconds() << " s"
+        << " | Age: " << delay.GetMilliSeconds() << " ms"
+        << " | Message: " << text
         << '\n';
 
-    file.close();
-}
+        file.close();
+    }
 
 } // namespace ns3

@@ -2,7 +2,13 @@
 #!/usr/bin/env python3
 import cppyy
 import argparse
+import sys
+import shutil
+import subprocess
+from pathlib import Path
 
+
+from wcnps.analyze_duplicate_tcp_payloads import analyze_pcap
 from ns import ns
 ns.RngSeedManager.SetSeed(42)
 ns.RngSeedManager.SetRun(1)
@@ -18,6 +24,8 @@ parser.add_argument("--DataRate", type=str)
 parser.add_argument("--Delay", type=str)
 parser.add_argument("--MaxData_MB", type=int, default=200)
 parser.add_argument("--SwitchTimerSec", type=int, default=5)
+parser.add_argument( "--MessageCount",type=int,default=1)
+parser.add_argument("--MessageIntervalSec",type=float,default=1.0)
 
 def str_to_bool(value):
     normalizedVal = value.strip().lower()
@@ -38,8 +46,71 @@ args = parser.parse_args()
 
 
 
-#TypeError: runTest() missing 2 required positional arguments: 'ErrorRate' and 'strMessage'
+def recordNetworkMetrics(pcap_files, FilePath, duration):
 
+    tshark = shutil.which("tshark")
+
+    if tshark is None:
+        raise RuntimeError("TShark not found")
+
+    total_bytes = 0
+    total_frames = 0
+    duplicate_frames = 0
+
+    for pcap in pcap_files:
+
+        # Reuse existing duplication analysis
+        (
+            duplicate_groups,
+            varying_duplicate_groups,
+            qualifying_frame_count,
+            varying_frame_count
+        ) = analyze_pcap(Path(pcap), tshark)
+
+        total_frames += qualifying_frame_count
+
+        duplicate_frames += sum(
+            len(occurrences)
+            for _, occurrences in duplicate_groups
+        )
+
+        # Calculate TCP payload throughput
+        result = subprocess.check_output(
+            [
+                tshark,
+                "-n",
+                "-r", str(pcap),
+                "-Y", "tcp.dstport == 6000 && tcp.len > 0",
+                "-T", "fields",
+                "-e", "tcp.len"
+            ],
+            text=True
+        )
+
+        total_bytes += sum(
+            int(line)
+            for line in result.splitlines()
+            if line.strip()
+        )
+
+    throughput_bps = (total_bytes * 8) / duration
+    throughput_kbps = throughput_bps / 1000
+
+    duplication_rate = (
+        duplicate_frames / total_frames * 100
+        if total_frames > 0
+        else 0.0
+    )
+
+    # Append metrics to the existing message-age file
+    with open(FilePath, "a") as file:
+
+        file.write("\n--- Network Metrics ---\n")
+        file.write(f"TCP Payload Bytes: {total_bytes}\n")
+        file.write(f"Throughput: {throughput_kbps:.6f} kbps\n")
+        file.write(f"Qualifying Frames: {total_frames}\n")
+        file.write(f"Duplicate Frames: {duplicate_frames}\n")
+        file.write(f"Duplication Rate: {duplication_rate:.2f}%\n")
 
 def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack2=True):
     # ------------------------------------------------
@@ -273,6 +344,18 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
         ns.StringValue(testArgs)
     )
 
+    sender1.SetAttribute(
+        "MessageCount",
+        ns.UintegerValue(args.MessageCount)
+    )
+
+    sender1.SetAttribute(
+        "MessageInterval",
+        ns.TimeValue(
+            ns.Seconds(args.MessageIntervalSec)
+        )
+    )
+
     sender1_app = sender1.Install(nodes.Get(0))
 
     sender1_app.Start(ns.Seconds(1.0))
@@ -283,8 +366,24 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
     # 7. Run simulation
     # ------------------------------------------------
     ns.Simulator.Stop(ns.Seconds(40.0))
+    pcap_dir = Path("DoEProj/pcapFiles/AttackerController")
 
+    suffix = (
+        f"-With-{round(ErrorRate * 100, 2)}%-Error"
+        if RunError
+        else ""
+    )
 
+    receiver_id = receiver.GetId()
+
+    device1_id = devices_mitm1_receiver.Get(1).GetIfIndex()
+    device2_id = devices_mitm2_receiver.Get(1).GetIfIndex()
+
+    receiver_pcaps = [
+    pcap_dir / f"MitM1-2-Receiver{suffix}-{receiver_id}-{device1_id}.pcap",
+
+    pcap_dir / f"MitM2-2-Receiver{suffix}-{receiver_id}-{device2_id}.pcap"
+    ]
     if (RunError == False):
         print("Starting Noiseless TCP MITM 5-node controller led MitM simulation...")
 
@@ -419,7 +518,7 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
         print("Ended at:", ns.Simulator.Now().GetSeconds())
         ns.Simulator.Destroy()
         print("Simulator destroyed successfully")
-    return
+    return receiver_pcaps
 
 # runTest(RunError=False, FilePath=f"DoEProj/wcnps/Logs/NoAttack/MessageLifelogNoErrorNoAttack.txt", Attack1=False, Attack2=False)
 # runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/NoAttack/MessageLife0.01ErrNoAttack.txt", Attack1=False, Attack2=False)
@@ -435,8 +534,21 @@ if(ErrorRate == 0):
 else:
     runError = True
 
-runTest(RunError=runError, ErrorRate=ErrorRate, strMessage=args.testArgs, args=args,FilePath=args.FilePath, Attack1=args.ReplayAttack, Attack2=args.BytefillAttack)
-# runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.01ErrOnlyReplay.txt", Attack1=True, Attack2=False)
+pcap_files = runTest(
+    RunError=runError,
+    ErrorRate=ErrorRate,
+    strMessage=args.testArgs,
+    args=args,
+    FilePath=args.FilePath,
+    Attack1=args.ReplayAttack,
+    Attack2=args.BytefillAttack
+)
+
+recordNetworkMetrics(
+    pcap_files,
+    args.FilePath,
+    40.0
+)# runTest(RunError=True, ErrorRate=0.01, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.01ErrOnlyReplay.txt", Attack1=True, Attack2=False)
 # runTest(RunError=True, ErrorRate=0.05, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.05ErrOnlyReplay.txt", Attack1=True, Attack2=False)
 # runTest(RunError=True, ErrorRate=0.1, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.1ErrOnlyReplay.txt", Attack1=True, Attack2=False)
 # runTest(RunError=True, ErrorRate=0.2, FilePath=f"DoEProj/wcnps/Logs/Replay/MessageLife0.2ErrOnlyReplay.txt", Attack1=True, Attack2=False)
@@ -459,3 +571,6 @@ runTest(RunError=runError, ErrorRate=ErrorRate, strMessage=args.testArgs, args=a
 # runTest(RunError=True, ErrorRate=0.2)
 
 
+
+
+#Check the MITM 2 socket. Its not working

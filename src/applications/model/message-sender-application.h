@@ -6,6 +6,8 @@
 #include "ns3/ptr.h"
 #include "ns3/socket.h"
 #include "ns3/type-id.h"
+#include "ns3/event-id.h"
+#include "ns3/nstime.h"
 
 #include <cstddef>
 #include <string>
@@ -35,6 +37,18 @@ private:
 
     void SendRemainingData();
     void PrepareMessage();
+
+    uint32_t m_messageCount{1};
+    
+    uint32_t m_messagesSent{0};
+
+    Time m_messageInterval{Seconds(1.0)};
+
+    EventId m_nextMessageEvent;
+
+    bool m_messageInProgress{false};
+
+    void SendNextMessage();
 
     Ptr<Socket> m_socket;
 

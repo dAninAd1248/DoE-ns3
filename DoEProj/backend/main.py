@@ -58,6 +58,8 @@ class ApplicationConfiguration(BaseModel):
     MaxBytes : int = Field(default=200, ge=0)
     switchTimerSec : int = Field(default=5,gt=0)
     ReplayAmount: int = Field(default=9, gt=0)
+    MessageCount: int = Field(default=20, gt=0)
+    MessageIntervalSec: int = Field(default=1, gt=0)
 
 
 
@@ -320,8 +322,11 @@ def start_test(test_id: str):
         Bytefill Attack : {"ENABLED" if applications["BytefillAttack"] else "DISABLED"}
         Dual attack path traffic limit: {applications["MaxBytes"]}
         Switch timer (seconds): {applications["switchTimerSec"]}
+        Sender message count: {applications["MessageCount"]}
+        Message interval (seconds): {applications["MessageIntervalSec"]}
         """
-
+    # MessageCount: int = Field(default=20, gt=0)
+    # MessageIntervalSec: int = Field(default=1, gt=0)
         env = os.environ.copy()
     
         env["CPPYY_UNCAUGHT_QUIET"] = "1"
@@ -358,7 +363,9 @@ def start_test(test_id: str):
                     f"--ReplayAmount={applications['ReplayAmount']}",
                     f"--BytefillAttack={str(applications['BytefillAttack']).lower()}",
                     f"--MaxData_MB={applications["MaxBytes"]}",
-                    f"--SwitchTimerSec={applications["switchTimerSec"]}"
+                    f"--SwitchTimerSec={applications["switchTimerSec"]}",
+                    f"--MessageCount={applications["MessageCount"]}",
+                    f"--MessageIntervalSec={applications["MessageIntervalSec"]}"
 
                 ],
                 cwd=repo_root,
