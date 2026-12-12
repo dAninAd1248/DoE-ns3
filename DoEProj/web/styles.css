@@ -1,0 +1,30 @@
+body {
+  max-width: 700px;
+  margin: 40px auto;
+  padding: 0 16px;
+  font: 16px Arial, sans-serif;
+  color: #f7f7f7;
+  background: #0C0A42;
+  text-align: center;
+}
+
+a,
+button {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid #f7f7f7;
+  color: #f7f7f7;
+  background: transparent;
+  font: inherit;
+  text-decoration: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}

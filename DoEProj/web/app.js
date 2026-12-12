@@ -19,6 +19,8 @@ function testbedApp() {
       bytefillAttack: true,
       maxBytes: 200,
       switchTimerSec: 5,
+      messageCount: 20,
+      messageIntervalSec: 1,
     },
 
     prepareTest() {
@@ -34,6 +36,8 @@ function testbedApp() {
         bytefillAttack: true,
         maxBytes: 200,
         switchTimerSec: 5,
+        messageCount: 20,
+        messageIntervalSec: 1,
       };
       this.error = '';
       this.screen = 'configure';
@@ -77,7 +81,7 @@ function testbedApp() {
           method: 'POST',
           body: JSON.stringify({
             name: 'Custom Test',
-            description: 'Created from the DoE testbed interface',
+            description: 'Created from the ns-3 attack orchestration interface',
             configuration: {
               network: {
                 latency_ms: this.form.latency,
@@ -93,6 +97,8 @@ function testbedApp() {
                 BytefillAttack: this.form.bytefillAttack,
                 MaxBytes: this.form.maxBytes,
                 switchTimerSec: this.form.switchTimerSec,
+                MessageCount: this.form.messageCount,
+                MessageIntervalSec: this.form.messageIntervalSec,
               },
             },
           }),
@@ -104,7 +110,7 @@ function testbedApp() {
         this.lastTest = { id: created.id, status: details.status || 'UNKNOWN' };
         this.screen = 'result';
       } catch (cause) {
-        this.error = cause.message || 'The test could not be created or started.';
+        this.error = cause.message || 'The simulation could not be created or started.';
       } finally {
         this.busy = false;
       }
@@ -129,7 +135,7 @@ function testbedApp() {
             ? this.selectedTestId
             : (this.tests[0]?.id || '');
       } catch (cause) {
-        this.error = cause.message || 'Tests could not be retrieved.';
+        this.error = cause.message || 'Simulations could not be retrieved.';
       } finally {
         this.busy = false;
       }
@@ -148,7 +154,7 @@ function testbedApp() {
             return `${log.timestamp ? `${log.timestamp}: ` : ''}${message}`;
           }).join('\n');
         } else {
-          this.logsText = result.Message || 'No logs available.';
+          this.logsText = result.message || result.Message || 'No logs available.';
         }
       } catch (cause) {
         this.error = cause.message || 'Logs could not be retrieved.';

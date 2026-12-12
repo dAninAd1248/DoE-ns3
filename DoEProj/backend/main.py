@@ -7,14 +7,15 @@ import subprocess
 import os
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, status
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import threading
 from textwrap import dedent
 
 app = FastAPI(
-    title="Microgrid Testbed Management API",
-    description="Prototype API for managing network emulation tests.",
+    title="Adversarial Attack Orchestration API",
+    description="API for configuring and managing ns-3 cyberattack orchestration simulations.",
     version="0.1.0",
 )
 
@@ -77,7 +78,7 @@ class TestConfiguration(BaseModel):
 
 
 class TestCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1)
     description: str = ""
     configuration: TestConfiguration = Field(
         default_factory=TestConfiguration
@@ -93,7 +94,7 @@ tests: dict[str, dict] = {}
 resources = {
     "physical-testbed-001": {
         "id": "physical-testbed-001",
-        "type": "microgrid-testbed",
+        "type": "ns3-simulation-testbed",
         "status": "AVAILABLE",
         "allocated_to": None,
         "health": "HEALTHY",
@@ -106,6 +107,8 @@ worker = {
     "active_test": None,
 }
 
+running_processes: dict[str, subprocess.Popen] = {}
+
 
 # ---------------------------------------------------------------------
 # Helper functions
@@ -114,20 +117,24 @@ worker = {
 def now():
     return datetime.now(timezone.utc).isoformat()
 
-def monitorProcess(process, test_id, test, resource, worker):
+def monitorProcess(process, test_id, test, resource, worker, processes=None):
 
     return_code = process.wait()
 
-    if return_code == 0:
-        test["status"] = TestStatus.COMPLETED
+    if test["status"] != TestStatus.CANCELLED:
+        if return_code == 0:
+            test["status"] = TestStatus.COMPLETED
+            print(f"Test {test_id} completed successfully.")
+        else:
+            test["status"] = TestStatus.FAILED
+            print(f"Test {test_id} failed. Exit code: {return_code}")
 
-        print(f"Test {test_id} completed successfully.")
-    else:
-        test["status"] = TestStatus.FAILED
-
-        print(f"Test {test_id} failed. Exit code: {return_code}")
+        test["completed_at"] = now()
 
     test["return_code"] = return_code
+
+    if processes is not None:
+        processes.pop(test_id, None)
 
     resource["status"] = "AVAILABLE"
     resource["allocated_to"] = None
@@ -320,7 +327,7 @@ def start_test(test_id: str):
         
         report = dedent(f"""
         ==================================================
-                    DoE TESTBED REPORT
+                    ATTACK ORCHESTRATION TEST REPORT
         ==================================================
 
         TEST INFORMATION
@@ -344,7 +351,7 @@ def start_test(test_id: str):
         APPLICATION CONFIGURATION
         --------------------------------------------------
         Replay Attack : {"ENABLED" if applications["ReplayAttack"] else "DISABLED"}
-        Bytefill Attack : {"ENABLED" if applications["BytefillAttack"] else "DISABLED"}
+        Payload Modification : {"ENABLED" if applications["BytefillAttack"] else "DISABLED"}
         Dual attack path traffic limit: {applications["MaxBytes"]}
         Switch timer (seconds): {applications["switchTimerSec"]}
         Sender message count: {applications["MessageCount"]}
@@ -369,9 +376,8 @@ def start_test(test_id: str):
             / "SubProcessLogs"
             / f"{test['id']}ProcessLogs.txt"
         )
+        subProcessFilePath.parent.mkdir(parents=True, exist_ok=True)
         try:
-            log_file = open(subProcessFilePath, "w")
-
             final_log_path = Path(repo_root) / fileName
 
             # Create missing parent directories
@@ -380,39 +386,43 @@ def start_test(test_id: str):
             with open(final_log_path, "w", encoding="utf-8") as file:
                 file.write(report)
 
-            process = subprocess.Popen(
-                [
-                    "./ns3",
-                    "run",
-                    "DoEProj/Attacker_Controller_Test_Final.py",
-                    "--",
-                    f"--testArgs={message}",
-                    f"--FilePath={fileName}",
-                    f"--Latency={network["latency_ms"]}",
-                    f"--Jitter={network["jitter_ms"]}",
-                    f"--PacketLoss={network["packet_loss_percent"]}",
-                    f"--Bandwidth={network["bandwidth_mbps"]}",
-                    f"--DataRate={network["dataRate_Mbps"]}",
-                    f"--Delay={network["Delay_ms"]}",
-                    f"--ReplayAttack={str(applications['ReplayAttack']).lower()}",
-                    f"--ReplayAmount={applications['ReplayAmount']}",
-                    f"--BytefillAttack={str(applications['BytefillAttack']).lower()}",
-                    f"--MaxData_MB={applications["MaxBytes"]}",
-                    f"--SwitchTimerSec={applications["switchTimerSec"]}",
-                    f"--MessageCount={applications["MessageCount"]}",
-                    f"--MessageIntervalSec={applications["MessageIntervalSec"]}"
-
-                ],
-                cwd=repo_root,
-                env=env,
-                stdout=log_file,
-                text=True,
-                stderr=subprocess.STDOUT,
-                start_new_session=True
-            )   
-            log_file.close()
+            with open(subProcessFilePath, "w", encoding="utf-8") as log_file:
+                process = subprocess.Popen(
+                    [
+                        "./ns3",
+                        "run",
+                        "DoEProj/Attacker_Controller_Test_Final.py",
+                        "--",
+                        f"--testArgs={message}",
+                        f"--FilePath={fileName}",
+                        f"--Latency={network["latency_ms"]}",
+                        f"--Jitter={network["jitter_ms"]}",
+                        f"--PacketLoss={network["packet_loss_percent"]}",
+                        f"--Bandwidth={network["bandwidth_mbps"]}",
+                        f"--DataRate={network["dataRate_Mbps"]}",
+                        f"--Delay={network["Delay_ms"]}",
+                        f"--ReplayAttack={str(applications['ReplayAttack']).lower()}",
+                        f"--ReplayAmount={applications['ReplayAmount']}",
+                        f"--BytefillAttack={str(applications['BytefillAttack']).lower()}",
+                        f"--MaxData_MB={applications["MaxBytes"]}",
+                        f"--SwitchTimerSec={applications["switchTimerSec"]}",
+                        f"--MessageCount={applications["MessageCount"]}",
+                        f"--MessageIntervalSec={applications["MessageIntervalSec"]}"
+                    ],
+                    cwd=repo_root,
+                    env=env,
+                    stdout=log_file,
+                    text=True,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True
+                )
+            running_processes[test_id] = process
             print(f"Started job: {test_id} process with PID: {process.pid}")
-            monitor = threading.Thread(target=monitorProcess,args=(process, test_id, test, resource, worker),daemon=True)
+            monitor = threading.Thread(
+                target=monitorProcess,
+                args=(process, test_id, test, resource, worker, running_processes),
+                daemon=True,
+            )
             monitor.start()
 
             print(f"Monitoring thread active: {monitor.is_alive()}",flush=True)
@@ -489,6 +499,10 @@ def cancel_test(test_id: str):
     test["status"] = TestStatus.CANCELLED
     test["completed_at"] = now()
 
+    process = running_processes.get(test_id)
+    if process is not None and process.poll() is None:
+        process.terminate()
+
     # Release resource if this test owns it.
     resource = resources["physical-testbed-001"]
 
@@ -524,31 +538,35 @@ def cancel_test(test_id: str):
 def get_test_logs(test_id: str):
     test = get_test(test_id)
     repo_root = Path(__file__).resolve().parents[2]
-    file_path = Path(test["result_File_Destination"])
+    destination = test.get("result_File_Destination")
+    if destination is None:
+        return {
+            "test_id": test_id,
+            "status": test["status"],
+            "logs": test["logs"],
+            "message": "Results not ready yet",
+        }
+
+    file_path = Path(destination)
     if not file_path.is_absolute():
         file_path = repo_root / file_path
-    logs = test["logs"].copy()
-
-
-
-    print(file_path, flush=True)
 
     if file_path.exists():
-        print(f"\nFile path: {file_path}\n")
-
         with open(file_path, "r", encoding="utf-8") as file:
             log = file.read()
-            
-        test["logs"].append({
-                    "timestamp": now(),
-                    "message": log,
-                })
 
+        if not any(entry["message"] == log for entry in test["logs"]):
+            test["logs"].append({
+                "timestamp": now(),
+                "message": log,
+            })
     else:
-        print("File does not exist")
-        return {"Message":"Results not ready yet",
-                "Job status": test["status"]}
-
+        return {
+            "test_id": test_id,
+            "status": test["status"],
+            "logs": test["logs"],
+            "message": "Results not ready yet",
+        }
 
     return {
         "test_id": test_id,
@@ -592,6 +610,13 @@ def system_health():
             if test["status"] == TestStatus.QUEUED
         ),
     }
+
+
+@app.get("/app")
+@app.get("/app/")
+def testbed_application():
+    web_directory = Path(__file__).resolve().parents[1] / "web"
+    return FileResponse(web_directory / "app.html")
 
 
 app.mount(

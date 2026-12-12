@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adversarial Attack Orchestration in ns-3</title>
+  <link rel="stylesheet" href="/styles.css?v=1">
+  <script defer src="/app.js?v=7"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    section {
+      margin-top: 24px;
+      text-align: center;
+    }
+    h1 { margin-bottom: 8px; }
+    section h2 { text-align: center; }
+    label { display: block; margin: 12px 0 5px; }
+    input, select {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 9px;
+      color: #f7f7f7;
+      color-scheme: dark;
+      accent-color: #b3b0ff;
+      background: #17154f;
+      border: 1px solid #7775a2;
+    }
+    input[type="checkbox"] { width: auto; }
+    input:focus, select:focus {
+      outline: 2px solid #b3b0ff;
+      outline-offset: 2px;
+    }
+    button {
+      margin: 8px 8px 0 0;
+    }
+    form { text-align: left; }
+    form > .error,
+    form > button { text-align: center; }
+    .error { color: #ffb3b3; }
+    pre {
+      padding: 12px;
+      border: 1px solid #7775a2;
+      background: #17154f;
+      color: #f7f7f7;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      text-align: left;
+    }
+    [x-cloak] { display: none !important; }
+  </style>
+</head>
+<body x-data="testbedApp()" x-cloak>
+  <h1>Adversarial Attack Orchestration in ns-3</h1>
+  <p><a href="/">Home</a></p>
+  <section x-show="screen === 'home'">
+    <h2>Main menu</h2>
+    <button @click="prepareTest()">Run simulation</button>
+    <button @click="openLogs()">View simulation logs</button>
+  </section>
+
+  <section x-show="screen === 'configure'">
+    <h2>Configure simulation</h2>
+    <form @submit.prevent="submitTest()">
+      <label for="latency">Latency (ms)</label>
+      <input id="latency" type="number" x-model.number="form.latency" min="0" step="any" required>
+      <label for="delay">Delay (ms)</label>
+      <input id="delay" type="number" x-model.number="form.delay" min="0" step="1" required>
+      <label for="data-rate">Data rate (Mbps)</label>
+      <input id="data-rate" type="number" x-model.number="form.dataRate" min="0" step="1" required>
+      <label for="bandwidth">Bandwidth (Mbps)</label>
+      <input id="bandwidth" type="number" x-model.number="form.bandwidth" min="1" step="1" required>
+      <label for="packet-loss">Packet loss (%)</label>
+      <input id="packet-loss" type="number" x-model.number="form.packetLoss" min="0" max="100" step="any" required>
+      <label for="jitter">Jitter (ms)</label>
+      <input id="jitter" type="number" x-model.number="form.jitter" min="0" step="1" required>
+      <label><input type="checkbox" x-model="form.replayAttack"> Replay attack</label>
+      <label for="replay-amount">Replay amount</label>
+      <input id="replay-amount" type="number" x-model.number="form.replayAmount" min="1" step="1" required>
+      <label><input type="checkbox" x-model="form.bytefillAttack"> Payload modification / false data injection</label>
+      <label for="max-bytes">Coordinated forwarding byte threshold (beta)</label>
+      <input id="max-bytes" type="number" x-model.number="form.maxBytes" min="0" step="1" required>
+      <label for="switch-timer">Attack switching interval (delta, seconds)</label>
+      <input id="switch-timer" type="number" x-model.number="form.switchTimerSec" min="1" step="1" required>
+      <label for="message-count">Sender message count</label>
+      <input id="message-count" type="number" x-model.number="form.messageCount" min="1" step="1" required>
+      <label for="message-interval">Message interval (seconds)</label>
+      <input id="message-interval" type="number" x-model.number="form.messageIntervalSec" min="1" step="1" required>
+      <p class="error" x-show="error" x-text="error"></p>
+      <button :disabled="busy" x-text="busy ? 'Starting…' : 'Start simulation'"></button>
+      <button type="button" @click="screen = 'home'">Cancel</button>
+    </form>
+  </section>
+
+  <section x-show="screen === 'result'">
+    <h2>Simulation submitted</h2>
+    <p>Test ID: <code x-text="lastTest.id"></code></p>
+    <p>Status: <span x-text="lastTest.status"></span></p>
+    <p class="error" x-show="error" x-text="error"></p>
+    <button @click="openLogs(lastTest.id)">View logs</button>
+    <button @click="prepareTest()">Run another test</button>
+    <button @click="screen = 'home'">Main menu</button>
+  </section>
+
+  <section x-show="screen === 'logs'">
+    <h2>View simulation logs</h2>
+    <p class="error" x-show="error" x-text="error"></p>
+    <p x-show="busy">Loading…</p>
+    <p x-show="!busy && tests.length === 0 && !error">No simulations are available.</p>
+    <div x-show="tests.length > 0">
+      <label for="test-select">Simulation</label>
+      <select id="test-select" x-model="selectedTestId">
+        <template x-for="test in tests" :key="test.id">
+          <option :value="test.id" x-text="`${test.name} [${test.status}]`"></option>
+        </template>
+      </select>
+      <button @click="loadLogs()" :disabled="busy || !selectedTestId">Load logs</button>
+    </div>
+    <pre x-show="logsText" x-text="logsText"></pre>
+    <button @click="refreshTests()" :disabled="busy">Refresh</button>
+    <button @click="screen = 'home'">Main menu</button>
+  </section>
+</body>
+</html>
