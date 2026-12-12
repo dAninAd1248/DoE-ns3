@@ -51,10 +51,6 @@ MitmByteFillApplication::ModifyPacket(Ptr<const Packet> packet)
 
     original->RemoveHeader(header);
 
-    NS_ABORT_MSG_IF(
-        header.GetSize() != packet->GetSize(),
-        "Packet does not contain exactly one complete application message");
-
     std::vector<uint8_t> bytes(original->GetSize(), 0xff);
 
     Ptr<Packet> modified =

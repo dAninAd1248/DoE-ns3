@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, status
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+import threading
 
 app = FastAPI(
     title="Microgrid Testbed Management API",
@@ -111,6 +112,27 @@ worker = {
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+def monitorProcess(process, test_id, test, resource, worker):
+
+    return_code = process.wait()
+
+    if return_code == 0:
+        test["status"] = TestStatus.COMPLETED
+
+        print(f"Test {test_id} completed successfully.")
+    else:
+        test["status"] = TestStatus.FAILED
+
+        print(f"Test {test_id} failed. Exit code: {return_code}")
+
+    test["return_code"] = return_code
+
+    resource["status"] = "AVAILABLE"
+    resource["allocated_to"] = None
+
+    worker["status"] = "IDLE"
+    worker["active_test"] = None
 
 
 def get_test(test_id: str) -> dict:
@@ -377,6 +399,11 @@ def start_test(test_id: str):
             )   
             log_file.close()
             print(f"Started job: {test_id} process with PID: {process.pid}")
+            monitor = threading.Thread(target=monitorProcess,args=(process, test_id, test, resource, worker),daemon=True)
+            monitor.start()
+
+            print(f"Monitoring thread active: {monitor.is_alive()}",flush=True)
+
         except Exception as e:
             print(
                 "Failed to launch ns-3:",

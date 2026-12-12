@@ -102,7 +102,7 @@ constexpr std::string_view NS_FATAL_MSG{"NS_FATAL, terminating"};
         {                                                                                          \
             std::cerr << ns3::NS_FATAL_MSG << std::endl;                                           \
             PRINT_STACKTRACE;                                                                      \
-            std::terminate();                                                                      \
+            std::abort();                                                                          \
         }                                                                                          \
     } while (false)
 

@@ -11,6 +11,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <iomanip>
 
 namespace ns3
 {
@@ -155,9 +156,26 @@ LoggingPacketSink::LogPayloadWithHeader(
                 bytes.size()));
     }
 
-    const std::string text(
-        bytes.begin(),
-        bytes.end());
+    std::ostringstream messageStream;
+
+    for (uint8_t byte : bytes)
+    {
+        if (byte >= 32 && byte <= 126)
+        {
+            messageStream << static_cast<char>(byte);
+        }
+        else
+        {
+            messageStream
+                << "\\x"
+                << std::hex
+                << std::setw(2)
+                << std::setfill('0')
+                << static_cast<unsigned>(byte);
+        }
+    }
+
+    std::string text = messageStream.str();
 
     NS_LOG_INFO(
         "HEADER-AWARE RECEIVE"
