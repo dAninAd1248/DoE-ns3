@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import threading
+from textwrap import dedent
 
 app = FastAPI(
     title="Microgrid Testbed Management API",
@@ -315,7 +316,9 @@ def start_test(test_id: str):
     # dataRate_Mbps: int = Field(default=5, ge=0)
     # packet_loss_percent: float = Field(default=0.05, ge=0, le=100)
     # bandwidth_mbps: int = Field(default=100, gt=0)
-        message = f"""
+        message = f"Yo. I'm {test["id"]}"
+        
+        report = dedent(f"""
         ==================================================
                     DoE TESTBED REPORT
         ==================================================
@@ -346,9 +349,12 @@ def start_test(test_id: str):
         Switch timer (seconds): {applications["switchTimerSec"]}
         Sender message count: {applications["MessageCount"]}
         Message interval (seconds): {applications["MessageIntervalSec"]}
-        """
+        """).strip() + "\n\n"
     # MessageCount: int = Field(default=20, gt=0)
     # MessageIntervalSec: int = Field(default=1, gt=0)
+
+
+    
         env = os.environ.copy()
     
         env["CPPYY_UNCAUGHT_QUIET"] = "1"
@@ -366,6 +372,13 @@ def start_test(test_id: str):
         try:
             log_file = open(subProcessFilePath, "w")
 
+            final_log_path = Path(repo_root) / fileName
+
+            # Create missing parent directories
+            final_log_path.parent.mkdir(parents=True, exist_ok=True)
+
+            with open(final_log_path, "w", encoding="utf-8") as file:
+                file.write(report)
 
             process = subprocess.Popen(
                 [
