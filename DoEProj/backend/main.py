@@ -339,7 +339,7 @@ def start_test(test_id: str):
         Jitter       : {network["jitter_ms"]} ms
         Packet Loss  : {network["packet_loss_percent"]} %
         Bandwidth    : {network["bandwidth_mbps"]} Mbps
-        Duration     : {test["configuration"]["duration_seconds"]} s
+        Duration     : 40s 
 
         APPLICATION CONFIGURATION
         --------------------------------------------------
@@ -349,7 +349,7 @@ def start_test(test_id: str):
         Switch timer (seconds): {applications["switchTimerSec"]}
         Sender message count: {applications["MessageCount"]}
         Message interval (seconds): {applications["MessageIntervalSec"]}
-        """).strip() + "\n\n"
+        """).strip() + "\n\n" #Duration is hardcoded for now
     # MessageCount: int = Field(default=20, gt=0)
     # MessageIntervalSec: int = Field(default=1, gt=0)
 
