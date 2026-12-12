@@ -160,7 +160,10 @@ LoggingPacketSink::LogPayloadWithHeader(
 
     for (uint8_t byte : bytes)
     {
-        if (byte >= 32 && byte <= 126)
+        if ((byte >= 32 && byte <= 126) ||
+            byte == '\n' ||
+            byte == '\t' ||
+            byte == '\r')
         {
             messageStream << static_cast<char>(byte);
         }
