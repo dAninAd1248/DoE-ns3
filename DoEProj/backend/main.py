@@ -523,35 +523,36 @@ def cancel_test(test_id: str):
 @app.get("/api/v1/tests/{test_id}/logs")
 def get_test_logs(test_id: str):
     test = get_test(test_id)
-    if(test["status"] != TestStatus.COMPLETED):
-        repo_root = Path(__file__).resolve().parents[2]
-        file_path = Path(test["result_File_Destination"])
-        if not file_path.is_absolute():
-            file_path = repo_root / file_path
+    repo_root = Path(__file__).resolve().parents[2]
+    file_path = Path(test["result_File_Destination"])
+    if not file_path.is_absolute():
+        file_path = repo_root / file_path
+    logs = test["logs"].copy()
 
 
-        print(file_path, flush=True)
 
-        if file_path.exists():
-            # print(f"\nFile path: {file_path}\n")
-            test["status"] = TestStatus.COMPLETED
-            log = ""
-            with open(file_path, "r") as file:
-                log = file.read()
-                
-            test["logs"].append({
-                        "timestamp": now(),
-                        "message": log,
-                    })
+    print(file_path, flush=True)
 
-        else:
-            print("File does not exist")
-            return {"Message":"Results not ready yet",
-                    "Job status": test["status"]}
+    if file_path.exists():
+        print(f"\nFile path: {file_path}\n")
+
+        with open(file_path, "r", encoding="utf-8") as file:
+            log = file.read()
+            
+        test["logs"].append({
+                    "timestamp": now(),
+                    "message": log,
+                })
+
+    else:
+        print("File does not exist")
+        return {"Message":"Results not ready yet",
+                "Job status": test["status"]}
 
 
     return {
         "test_id": test_id,
+        "status": test["status"],
         "logs": test["logs"],
     }
 
