@@ -1,0 +1,3 @@
+fastapi
+uvicorn
+cppyy==3.5.0

@@ -14,6 +14,7 @@ data/*
 .ns3.supp
 *.json
 *.txt
+!DoEProj/requirements.txt
 *.o
 *.pyc
 *.pyo
