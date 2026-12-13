@@ -3,6 +3,7 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    NS3_ENABLE_ANIMATION=no \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:${PATH}"
 
@@ -36,7 +37,7 @@ RUN python3 -m venv "${VIRTUAL_ENV}" \
         --disable-gtk \
         --disable-examples \
         --disable-tests \
-        --enable-modules "doe;netanim;point-to-point" \
+        --enable-modules "doe;mobility;point-to-point" \
         --enable-python-bindings \
     && ./ns3 build \
     && mkdir -p \

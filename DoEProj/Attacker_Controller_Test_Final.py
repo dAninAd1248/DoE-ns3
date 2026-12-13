@@ -2,6 +2,7 @@
 #!/usr/bin/env python3
 import cppyy
 import argparse
+import os
 import sys
 import shutil
 import subprocess
@@ -43,6 +44,13 @@ parser.add_argument("--ReplayAmount", type=int, default=9)
 parser.add_argument("--BytefillAttack", type=str_to_bool, default=True)
 
 args = parser.parse_args()
+
+animation_setting = os.environ.get("NS3_ENABLE_ANIMATION", "yes").strip().lower()
+if animation_setting not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+    raise ValueError(
+        "NS3_ENABLE_ANIMATION must be yes/no, true/false, on/off, or 1/0"
+    )
+animation_enabled = animation_setting in {"1", "true", "yes", "on"}
 
 
 
@@ -212,18 +220,21 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
     mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel")
     mobility.Install(nodes)
 
-    anim = ns.AnimationInterface("DoEProj/NetworkGraphs/Attacker-Controller-animation.xml")
-    anim.SetConstantPosition(source, 0.0, 20.0)
-    anim.SetConstantPosition(AttackerController, 20.0, 20.0)
-    anim.SetConstantPosition(mitm1, 40.0, 10.0)
-    anim.SetConstantPosition(mitm2, 40.0, 30.0)
-    anim.SetConstantPosition(receiver, 100.0, 20.0)
+    if animation_enabled:
+        anim = ns.AnimationInterface(
+            "DoEProj/NetworkGraphs/Attacker-Controller-animation.xml"
+        )
+        anim.SetConstantPosition(source, 0.0, 20.0)
+        anim.SetConstantPosition(AttackerController, 20.0, 20.0)
+        anim.SetConstantPosition(mitm1, 40.0, 10.0)
+        anim.SetConstantPosition(mitm2, 40.0, 30.0)
+        anim.SetConstantPosition(receiver, 100.0, 20.0)
 
-    anim.UpdateNodeDescription(source, "Source")
-    anim.UpdateNodeDescription(AttackerController, "Attacker Controller")
-    anim.UpdateNodeDescription(mitm1, "MITM 1")
-    anim.UpdateNodeDescription(mitm2, "MITM 2")
-    anim.UpdateNodeDescription(receiver, "Receiver")
+        anim.UpdateNodeDescription(source, "Source")
+        anim.UpdateNodeDescription(AttackerController, "Attacker Controller")
+        anim.UpdateNodeDescription(mitm1, "MITM 1")
+        anim.UpdateNodeDescription(mitm2, "MITM 2")
+        anim.UpdateNodeDescription(receiver, "Receiver")
 
     # TCP receiver on Receiver node
     victim_port = 6000
