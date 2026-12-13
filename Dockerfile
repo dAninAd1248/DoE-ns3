@@ -38,7 +38,7 @@ RUN python3 -m venv "${VIRTUAL_ENV}" \
         --disable-tests \
         --enable-modules "doe;netanim;point-to-point" \
         --enable-python-bindings \
-    && ./ns3 build \
+    && ./ns3 build -j 1 \
     && mkdir -p \
         DoEProj/appFileExecutionTestLogs \
         DoEProj/NetworkGraphs \
