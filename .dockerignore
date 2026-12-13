@@ -1,0 +1,12 @@
+.git
+.DS_Store
+Dockerfile
+compose.yaml
+DoEProj/README.md
+build/
+cmake-cache/
+**/__pycache__/
+DoEProj/SubProcessLogs/
+DoEProj/appFileExecutionTestLogs/
+DoEProj/logFiles/
+DoEProj/pcapFiles/

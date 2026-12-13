@@ -1,0 +1,22 @@
+services:
+  app:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      PORT: 8000
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    volumes:
+      - test-logs:/app/DoEProj/appFileExecutionTestLogs
+      - subprocess-logs:/app/DoEProj/SubProcessLogs
+      - network-graphs:/app/DoEProj/NetworkGraphs
+      - pcap-files:/app/DoEProj/pcapFiles
+    restart: unless-stopped
+
+volumes:
+  test-logs:
+  subprocess-logs:
+  network-graphs:
+  pcap-files:
