@@ -15,6 +15,7 @@
             ],
             "jinja": true,
             "cwd": "${workspaceFolder}/DoEProj/backend/",
+            "env": {"NS3_ENABLE_ANIMATION": "0"}
             
         },
         {

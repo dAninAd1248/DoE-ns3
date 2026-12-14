@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Adversarial Attack Orchestration in ns-3</title>
-  <link rel="stylesheet" href="/styles.css?v=1">
-  <script defer src="/app.js?v=7"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
   <style>
     section {
@@ -46,21 +46,78 @@
       overflow-wrap: anywhere;
       text-align: left;
     }
+    .details-layout {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin: 20px 0;
+      text-align: left;
+    }
+    .detail-card {
+      min-width: 0;
+      padding: 16px;
+      border: 1px solid #7775a2;
+      background: #17154f;
+    }
+    .detail-card h3 { margin: 0 0 12px; }
+    .test-summary p { overflow-wrap: anywhere; }
+    .status-badge, .value-badge {
+      display: inline-block;
+      padding: 4px 9px;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      font-size: 0.9em;
+      font-weight: bold;
+    }
+    .status-completed, .value-enabled { color: #a6f3be; }
+    .status-failed, .status-cancelled, .value-disabled { color: #ffb3b3; }
+    .status-running, .status-stopping, .status-cleaning_up { color: #ffe29a; }
+    .status-created, .status-queued, .status-preparing { color: #ffe29a; }
+    .detail-list { margin: 0; }
+    .detail-row {
+      display: grid;
+      grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.2fr);
+      gap: 10px 14px;
+      padding: 8px 0;
+      border-top: 1px solid #7775a2;
+    }
+    .detail-row:first-child { border-top: 0; }
+    .detail-row dt { color: #f7f7f7; overflow-wrap: anywhere; }
+    .detail-row dd { margin: 0; overflow-wrap: anywhere; }
+    .detail-row pre { margin: 0; }
+    .top-nav {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+    .top-nav a, .top-nav button { margin-top: 16px; }
+    .detail-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     [x-cloak] { display: none !important; }
   </style>
 </head>
 <body x-data="testbedApp()" x-cloak>
   <h1>Adversarial Attack Orchestration in ns-3</h1>
-  <p><a href="/">Home</a></p>
+  <nav class="top-nav">
+    <a href="/">Home</a>
+    <button @click="screen = 'home'">Main menu</button>
+  </nav>
   <section x-show="screen === 'home'">
     <h2>Main menu</h2>
     <button @click="prepareTest()">Run simulation</button>
-    <button @click="openLogs()">View simulation logs</button>
+    <button @click="openDetails()">View test details</button>
   </section>
 
   <section x-show="screen === 'configure'">
     <h2>Configure simulation</h2>
     <form @submit.prevent="submitTest()">
+      <label for="test-name">Test name</label>
+      <input id="test-name" type="text" x-model.trim="form.name" maxlength="100" required>
       <label for="latency">Latency (ms)</label>
       <input id="latency" type="number" x-model.number="form.latency" min="0" step="any" required>
       <label for="delay">Delay (ms)</label>
@@ -69,6 +126,8 @@
       <input id="data-rate" type="number" x-model.number="form.dataRate" min="0" step="1" required>
       <label for="bandwidth">Bandwidth (Mbps)</label>
       <input id="bandwidth" type="number" x-model.number="form.bandwidth" min="1" step="1" required>
+      <label for="sim-time">Simulation time (seconds)</label>
+      <input id="sim-time" type="number" x-model.number="form.simTime" min="6" step="1" required>
       <label for="packet-loss">Packet loss (%)</label>
       <input id="packet-loss" type="number" x-model.number="form.packetLoss" min="0" max="100" step="any" required>
       <label for="jitter">Jitter (ms)</label>
@@ -96,28 +155,102 @@
     <p>Test ID: <code x-text="lastTest.id"></code></p>
     <p>Status: <span x-text="lastTest.status"></span></p>
     <p class="error" x-show="error" x-text="error"></p>
-    <button @click="openLogs(lastTest.id)">View logs</button>
+    <button @click="openDetails(lastTest.id)">View test details</button>
     <button @click="prepareTest()">Run another test</button>
-    <button @click="screen = 'home'">Main menu</button>
   </section>
 
-  <section x-show="screen === 'logs'">
-    <h2>View simulation logs</h2>
+  <section x-show="screen === 'details'">
+    <h2>View test details</h2>
     <p class="error" x-show="error" x-text="error"></p>
     <p x-show="busy">Loading…</p>
     <p x-show="!busy && tests.length === 0 && !error">No simulations are available.</p>
     <div x-show="tests.length > 0">
-      <label for="test-select">Simulation</label>
-      <select id="test-select" x-model="selectedTestId">
+      <label for="test-select">Choose a test</label>
+      <select id="test-select" x-model="selectedTestId" @change="loadDetails()">
         <template x-for="test in tests" :key="test.id">
           <option :value="test.id" x-text="`${test.name} [${test.status}]`"></option>
         </template>
       </select>
-      <button @click="loadLogs()" :disabled="busy || !selectedTestId">Load logs</button>
+    </div>
+    <template x-if="details">
+      <div>
+        <div class="details-layout">
+          <article class="detail-card test-summary">
+            <h3 x-text="details.name || 'Test details'"></h3>
+            <span class="status-badge" :class="`status-${String(details.status).toLowerCase()}`" x-text="details.status"></span>
+            <p><strong>Test ID:</strong> <span x-text="details.id"></span></p>
+            <p x-show="details.description" x-text="details.description"></p>
+          </article>
+
+          <article class="detail-card" x-show="metadataFields.length">
+            <h3>Timeline and execution</h3>
+            <dl class="detail-list">
+              <template x-for="field in metadataFields" :key="field.label">
+                <div class="detail-row">
+                  <dt x-text="field.label"></dt>
+                  <dd x-text="field.display"></dd>
+                </div>
+              </template>
+            </dl>
+          </article>
+
+          <article class="detail-card" x-show="networkFields.length">
+            <h3>Network configuration</h3>
+            <dl class="detail-list">
+              <template x-for="field in networkFields" :key="field.label">
+                <div class="detail-row">
+                  <dt x-text="field.label"></dt>
+                  <dd>
+                    <span x-show="field.isBoolean" class="value-badge" :class="field.enabled ? 'value-enabled' : 'value-disabled'" x-text="field.display"></span>
+                    <span x-show="!field.isBoolean" x-text="field.display"></span>
+                  </dd>
+                </div>
+              </template>
+            </dl>
+          </article>
+
+          <article class="detail-card" x-show="applicationFields.length">
+            <h3>Application configuration</h3>
+            <dl class="detail-list">
+              <template x-for="field in applicationFields" :key="field.label">
+                <div class="detail-row">
+                  <dt x-text="field.label"></dt>
+                  <dd>
+                    <span x-show="field.isBoolean" class="value-badge" :class="field.enabled ? 'value-enabled' : 'value-disabled'" x-text="field.display"></span>
+                    <span x-show="!field.isBoolean" x-text="field.display"></span>
+                  </dd>
+                </div>
+              </template>
+            </dl>
+          </article>
+
+          <article class="detail-card" x-show="additionalFields.length">
+            <h3>Additional details</h3>
+            <dl class="detail-list">
+              <template x-for="field in additionalFields" :key="field.label">
+                <div class="detail-row">
+                  <dt x-text="field.label"></dt>
+                  <dd>
+                    <pre x-show="field.isObject" x-text="field.display"></pre>
+                    <span x-show="!field.isObject" x-text="field.display"></span>
+                  </dd>
+                </div>
+              </template>
+            </dl>
+          </article>
+
+        </div>
+      </div>
+    </template>
+    <div class="detail-actions">
+      <button
+        x-show="details && !['CREATED', 'QUEUED', 'PREPARING'].includes(details.status)"
+        @click="loadLogs()"
+        :disabled="busy"
+      >Show logs</button>
+      <button @click="refreshTests()" :disabled="busy">Refresh</button>
     </div>
     <pre x-show="logsText" x-text="logsText"></pre>
-    <button @click="refreshTests()" :disabled="busy">Refresh</button>
-    <button @click="screen = 'home'">Main menu</button>
   </section>
 </body>
 </html>
