@@ -64,24 +64,26 @@ def recordNetworkMetrics(pcap_files, FilePath, duration):
         raise RuntimeError("TShark not found")
 
     total_bytes = 0
-    total_frames = 0
-    duplicate_frames = 0
+    total_qualifying_frames = 0
+    total_varying_frames = 0
+    duplicate_varying_frames = 0
 
     for pcap in pcap_files:
 
         # Reuse existing duplication analysis
         (
-            duplicate_groups,
+            _,
             varying_duplicate_groups,
             qualifying_frame_count,
             varying_frame_count
         ) = analyze_pcap(Path(pcap), tshark)
 
-        total_frames += qualifying_frame_count
+        total_qualifying_frames += qualifying_frame_count
+        total_varying_frames += varying_frame_count
 
-        duplicate_frames += sum(
+        duplicate_varying_frames += sum(
             len(occurrences)
-            for _, occurrences in duplicate_groups
+            for _, occurrences in varying_duplicate_groups
         )
 
         # Calculate TCP payload throughput
@@ -107,8 +109,8 @@ def recordNetworkMetrics(pcap_files, FilePath, duration):
     throughput_kbps = throughput_bps / 1000
 
     duplication_rate = (
-        duplicate_frames / total_frames * 100
-        if total_frames > 0
+        duplicate_varying_frames / total_varying_frames * 100
+        if total_varying_frames > 0
         else 0.0
     )
 
@@ -118,8 +120,9 @@ def recordNetworkMetrics(pcap_files, FilePath, duration):
         file.write("\n--- Network Metrics ---\n")
         file.write(f"TCP Payload Bytes: {total_bytes}\n")
         file.write(f"Throughput: {throughput_kbps:.6f} kbps\n")
-        file.write(f"Qualifying Frames: {total_frames}\n")
-        file.write(f"Duplicate Frames: {duplicate_frames}\n")
+        file.write(f"Qualifying Frames: {total_qualifying_frames}\n")
+        file.write(f"Varying Payload Frames: {total_varying_frames}\n")
+        file.write(f"Duplicate Varying Frames: {duplicate_varying_frames}\n")
         file.write(f"Duplication Rate: {duplication_rate:.2f}%\n")
 
 def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack2=True):
