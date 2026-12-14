@@ -14,8 +14,8 @@ import threading
 from textwrap import dedent
 
 app = FastAPI(
-    title="Adversarial Attack Orchestration API",
-    description="API for configuring and managing ns-3 cyberattack orchestration simulations.",
+    title="Coordinated Dual Attacker Framework",
+    description="API for configuring and managing ns-3 cyberattack coordination simulations.",
     version="0.1.0",
 )
 
