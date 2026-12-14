@@ -47,6 +47,7 @@ class NetworkConfiguration(BaseModel):
     dataRate_Mbps: int = Field(default=5, ge=0)
     packet_loss_percent: float = Field(default=0.05, ge=0, le=100)
     bandwidth_mbps: int = Field(default=100, gt=0)
+    SimTime: int = Field(default=40, gt=5)
     # ReplayAttack: bool = Field(default=True)
     # BytefillAttack: bool = Field(default=True)
 
@@ -344,15 +345,15 @@ def start_test(test_id: str):
         Delay        : {network["Delay_ms"]} ms
         Data Rate    : {network["dataRate_Mbps"]} Mbps
         Jitter       : {network["jitter_ms"]} ms
-        Packet Loss  : {network["packet_loss_percent"]} %
+        Packet Loss  : {round((network["packet_loss_percent"] * 100),2)} %
         Bandwidth    : {network["bandwidth_mbps"]} Mbps
-        Duration     : 40s 
+        Duration     : {network["SimTime"]} s 
 
         APPLICATION CONFIGURATION
         --------------------------------------------------
         Replay Attack : {"ENABLED" if applications["ReplayAttack"] else "DISABLED"}
         Payload Modification : {"ENABLED" if applications["BytefillAttack"] else "DISABLED"}
-        Dual attack path traffic limit: {applications["MaxBytes"]}
+        Dual attack path traffic limit: {applications["MaxBytes"]} Mbs
         Switch timer (seconds): {applications["switchTimerSec"]}
         Sender message count: {applications["MessageCount"]}
         Message interval (seconds): {applications["MessageIntervalSec"]}
@@ -407,7 +408,8 @@ def start_test(test_id: str):
                         f"--MaxData_MB={applications["MaxBytes"]}",
                         f"--SwitchTimerSec={applications["switchTimerSec"]}",
                         f"--MessageCount={applications["MessageCount"]}",
-                        f"--MessageIntervalSec={applications["MessageIntervalSec"]}"
+                        f"--MessageIntervalSec={applications["MessageIntervalSec"]}",
+                        f"--SimTime={network["SimTime"]}"
                     ],
                     cwd=repo_root,
                     env=env,
