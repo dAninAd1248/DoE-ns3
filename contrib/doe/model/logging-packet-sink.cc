@@ -255,7 +255,7 @@ LoggingPacketSink::LogPayloadWithHeader(
         << " | Received: " << receivedTime.GetSeconds() << " s"
         << " | Age: " << delay.GetMilliSeconds() << " ms"
         << " | Message: " << text
-        << '\n';
+        << "\n\n";
 
         file.close();
     }

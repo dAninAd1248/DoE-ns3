@@ -5,13 +5,20 @@ function testbedApp() {
     error: '',
     tests: [],
     selectedTestId: '',
+    details: null,
+    metadataFields: [],
+    networkFields: [],
+    applicationFields: [],
+    additionalFields: [],
     logsText: '',
     lastTest: { id: '', status: 'UNKNOWN' },
     form: {
+      name: 'Custom Test',
       latency: 50,
       delay: 50,
       dataRate: 5,
       bandwidth: 100,
+      simTime: 40,
       packetLoss: 0.05,
       jitter: 5,
       replayAttack: true,
@@ -25,10 +32,12 @@ function testbedApp() {
 
     prepareTest() {
       this.form = {
+        name: 'Custom Test',
         latency: 50,
         delay: 50,
         dataRate: 5,
         bandwidth: 100,
+        simTime: 40,
         packetLoss: 0.05,
         jitter: 5,
         replayAttack: true,
@@ -80,7 +89,7 @@ function testbedApp() {
         const created = await this.request('/api/v1/tests', {
           method: 'POST',
           body: JSON.stringify({
-            name: 'Custom Test',
+            name: this.form.name,
             description: 'Created from the ns-3 attack orchestration interface',
             configuration: {
               network: {
@@ -90,6 +99,7 @@ function testbedApp() {
                 jitter_ms: this.form.jitter,
                 packet_loss_percent: this.form.packetLoss,
                 bandwidth_mbps: this.form.bandwidth,
+                SimTime: this.form.simTime,
               },
               applications: {
                 ReplayAttack: this.form.replayAttack,
@@ -116,8 +126,10 @@ function testbedApp() {
       }
     },
 
-    async openLogs(testId = '') {
-      this.screen = 'logs';
+    async openDetails(testId = '') {
+      this.screen = 'details';
+      this.details = null;
+      this.clearDetailFields();
       this.logsText = '';
       this.error = '';
       await this.refreshTests(testId);
@@ -139,6 +151,74 @@ function testbedApp() {
       } finally {
         this.busy = false;
       }
+      if (!this.error && this.selectedTestId) {
+        await this.loadDetails();
+      }
+    },
+
+    async loadDetails() {
+      if (!this.selectedTestId) {
+        this.details = null;
+        this.clearDetailFields();
+        this.logsText = '';
+        return;
+      }
+      this.busy = true;
+      this.error = '';
+      this.details = null;
+      this.clearDetailFields();
+      this.logsText = '';
+      try {
+        const details = await this.request(`/api/v1/tests/${encodeURIComponent(this.selectedTestId)}`);
+        this.details = details;
+        const metadataKeys = ['created_at', 'started_at', 'completed_at', 'resource_id'];
+        const displayedKeys = new Set([
+          'id', 'name', 'description', 'status', 'configuration', 'components', 'logs',
+          'results', 'result', 'result_File_Destination', 'return_code', ...metadataKeys,
+        ]);
+        this.metadataFields = this.formatDetailFields(
+          Object.fromEntries(metadataKeys.filter((key) => key in details).map((key) => [key, details[key]])),
+        );
+        this.networkFields = this.formatDetailFields(details.configuration?.network);
+        this.applicationFields = this.formatDetailFields(details.configuration?.applications);
+        this.additionalFields = this.formatDetailFields(
+          Object.fromEntries(Object.entries(details).filter(([key]) => !displayedKeys.has(key))),
+        );
+      } catch (cause) {
+        this.error = cause.message || 'Test details could not be retrieved.';
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    clearDetailFields() {
+      this.metadataFields = [];
+      this.networkFields = [];
+      this.applicationFields = [];
+      this.additionalFields = [];
+    },
+
+    formatDetailFields(values = {}) {
+      return Object.entries(values || {}).map(([key, value]) => ({
+        label: key
+          .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+          .replace(/_/g, ' ')
+          .replace(/\b\w/g, (letter) => letter.toUpperCase())
+          .replace(/\bMs\b/g, '(ms)')
+          .replace(/\bMbps\b/g, '(Mbps)')
+          .replace(/\bPercent\b/g, '(%)')
+          .replace(/\bSec\b/g, '(sec)'),
+        display: value == null
+          ? 'Not available'
+          : typeof value === 'object'
+            ? JSON.stringify(value, null, 2)
+            : typeof value === 'boolean'
+              ? value ? 'Enabled' : 'Disabled'
+              : String(value),
+        isObject: value !== null && typeof value === 'object',
+        isBoolean: typeof value === 'boolean',
+        enabled: value === true,
+      }));
     },
 
     async loadLogs() {

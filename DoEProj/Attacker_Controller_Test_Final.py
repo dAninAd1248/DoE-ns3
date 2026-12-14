@@ -27,6 +27,8 @@ parser.add_argument("--MaxData_MB", type=int, default=200)
 parser.add_argument("--SwitchTimerSec", type=int, default=5)
 parser.add_argument( "--MessageCount",type=int,default=1)
 parser.add_argument("--MessageIntervalSec",type=float,default=1.0)
+parser.add_argument("--SimTime",type=int,default=40)
+
 
 def str_to_bool(value):
     normalizedVal = value.strip().lower()
@@ -131,6 +133,8 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
     delay = args.Delay + "ms"
     MaxData_MB = args.MaxData_MB
     SwitchTimer = args.SwitchTimerSec
+    simTime = args.SimTime
+    appStopSimTime = simTime - 2
     
     
 
@@ -265,7 +269,7 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
 
     receiver_app = sink_helper.Install(receiver)
     receiver_app.Start(ns.Seconds(1.0))
-    receiver_app.Stop(ns.Seconds(38.0))
+    receiver_app.Stop(ns.Seconds(appStopSimTime))
 
 
     # ------------------------------------------------
@@ -305,11 +309,12 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
 
     mitm1_app = mitm1_helper.Install(mitm1)
     mitm1_app.Start(ns.Seconds(1.0))
-    mitm1_app.Stop(ns.Seconds(38.0))
+    mitm1_app.Stop(ns.Seconds(appStopSimTime))
+    #mitm1_app.Stop(ns.Seconds(38.0))
 
     mitm2_app = mitm2_helper.Install(mitm2)
     mitm2_app.Start(ns.Seconds(1.0))
-    mitm2_app.Stop(ns.Seconds(38.0))
+    mitm2_app.Stop(ns.Seconds(appStopSimTime))
 
 
 
@@ -341,7 +346,7 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
 
     controllerApp = AttackerControllerHelper.Install(AttackerController)
     controllerApp.Start(ns.Seconds(1.0))
-    controllerApp.Stop(ns.Seconds(38.0))
+    controllerApp.Stop(ns.Seconds(appStopSimTime))
 
     # ------------------------------------------------
     # 8. TCP senders on Source 
@@ -370,13 +375,13 @@ def runTest(RunError,args, FilePath, ErrorRate, strMessage, Attack1=True, Attack
     sender1_app = sender1.Install(nodes.Get(0))
 
     sender1_app.Start(ns.Seconds(1.0))
-    sender1_app.Stop(ns.Seconds(38.0))
+    sender1_app.Stop(ns.Seconds(appStopSimTime))
 
 
     # ------------------------------------------------
     # 7. Run simulation
     # ------------------------------------------------
-    ns.Simulator.Stop(ns.Seconds(40.0))
+    ns.Simulator.Stop(ns.Seconds(simTime))
     pcap_dir = Path("DoEProj/pcapFiles/AttackerController")
 
     suffix = (
