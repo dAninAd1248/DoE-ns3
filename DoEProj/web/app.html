@@ -128,8 +128,8 @@
       <input id="bandwidth" type="number" x-model.number="form.bandwidth" min="1" step="1" required>
       <label for="sim-time">Simulation time (seconds)</label>
       <input id="sim-time" type="number" x-model.number="form.simTime" min="6" step="1" required>
-      <label for="packet-loss">Packet loss (%)</label>
-      <input id="packet-loss" type="number" x-model.number="form.packetLoss" min="0" max="100" step="any" required>
+      <label for="packet-loss">Packet loss (0.00 - 1.00)</label>
+      <input id="packet-loss" type="number" x-model.number="form.packetLoss" min="0" max="1" step="any" required>
       <label for="jitter">Jitter (ms)</label>
       <input id="jitter" type="number" x-model.number="form.jitter" min="0" step="1" required>
       <label><input type="checkbox" x-model="form.replayAttack"> Replay attack</label>
@@ -243,12 +243,12 @@
       </div>
     </template>
     <div class="detail-actions">
+      <button @click="refreshTests()" :disabled="busy">Refresh</button>
       <button
         x-show="details && !['CREATED', 'QUEUED', 'PREPARING'].includes(details.status)"
         @click="loadLogs()"
         :disabled="busy"
       >Show logs</button>
-      <button @click="refreshTests()" :disabled="busy">Refresh</button>
     </div>
     <pre x-show="logsText" x-text="logsText"></pre>
   </section>
