@@ -207,7 +207,8 @@ function testbedApp() {
           .replace(/\bMs\b/g, '(ms)')
           .replace(/\bMbps\b/g, '(Mbps)')
           .replace(/\bPercent\b/g, '(%)')
-          .replace(/\bSec\b/g, '(sec)'),
+          .replace(/\bSec\b/g, '(sec)')
+          .replace('Sim Time', 'Simulation Time (sec)'),
         display: value == null
           ? 'Not available'
           : typeof value === 'object'

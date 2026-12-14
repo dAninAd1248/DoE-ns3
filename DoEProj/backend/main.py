@@ -45,7 +45,7 @@ class NetworkConfiguration(BaseModel):
     Delay_ms: int = Field(default=50, ge=0)
     jitter_ms: int = Field(default=5, ge=0)
     dataRate_Mbps: int = Field(default=5, ge=0)
-    packet_loss_percent: float = Field(default=0.05, ge=0, le=100)
+    packet_loss_percent: float = Field(default=0.05, ge=0, le=1)
     bandwidth_mbps: int = Field(default=100, gt=0)
     SimTime: int = Field(default=40, gt=5)
     # ReplayAttack: bool = Field(default=True)
